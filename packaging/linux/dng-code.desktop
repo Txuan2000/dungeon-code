@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=dng-code
+GenericName=Code Editor
+Comment=Lightweight code editor
+Exec=dng-code
+Icon=dng-code
+Type=Application
+Categories=Development;TextEditor;
