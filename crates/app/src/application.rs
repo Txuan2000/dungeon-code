@@ -26,6 +26,12 @@ struct MainWindow {
     editor: crate::editor::Editor,
     /// Current file path (None if unsaved).
     current_file: Option<PathBuf>,
+    /// Extension runtime (Wasm host + registry).
+    extensions: dng_extension_api::ExtensionApi,
+    /// Extension loading path input buffer.
+    ext_load_path: String,
+    /// Last extension load result message.
+    ext_load_msg: Option<String>,
 }
 
 impl Default for MainWindow {
@@ -38,6 +44,9 @@ impl Default for MainWindow {
             status_bar: crate::status_bar::StatusBar::new(),
             editor: crate::editor::Editor::new(),
             current_file: None,
+            extensions: dng_extension_api::ExtensionApi::new().unwrap_or_default(),
+            ext_load_path: String::new(),
+            ext_load_msg: None,
         }
     }
 }
@@ -110,6 +119,46 @@ impl MainWindow {
                     }
                     if let Some(path) = open_path {
                         self.open_file(path);
+                    }
+
+                    ui.separator();
+                    ui.add_space(4.0);
+                    ui.heading("Extensions");
+                    ui.label("Wasm extension runtime");
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| {
+                        ui.text_edit_singleline(&mut self.ext_load_path);
+                        if ui.button("Load").clicked() {
+                            let path = std::path::PathBuf::from(&self.ext_load_path);
+                            match std::fs::read(&path) {
+                                Ok(wasm_bytes) => {
+                                    match self.extensions.register_extension("ext", &wasm_bytes) {
+                                        Ok(_) => {
+                                            self.ext_load_msg = Some(format!("Loaded {}", path.display()));
+                                            self.ext_load_path.clear();
+                                        }
+                                        Err(e) => {
+                                            self.ext_load_msg = Some(format!("Load failed: {}", e));
+                                        }
+                                    }
+                                }
+                                Err(e) => {
+                                    self.ext_load_msg = Some(format!("Read failed: {}", e));
+                                }
+                            }
+                        }
+                    });
+                    if let Some(msg) = &self.ext_load_msg {
+                        ui.colored_label(egui::Color32::YELLOW, msg);
+                    }
+                    ui.add_space(4.0);
+                    let ext_names = self.extensions.list_extensions();
+                    if ext_names.is_empty() {
+                        ui.label("No extensions loaded");
+                    } else {
+                        for name in &ext_names {
+                            ui.label(format!("• {}", name));
+                        }
                     }
                 }
             });
@@ -192,6 +241,12 @@ impl MainWindow {
                 ui.add_space(6.0);
                 ui.separator();
                 ui.label("Search results (G11)");
+                ui.add_space(6.0);
+                ui.separator();
+                ui.heading("Extensions (commands / views / keybindings)");
+                ui.label(format!("commands: {}", self.extensions.list_commands().len()));
+                ui.label(format!("views: {}", self.extensions.list_views().len()));
+                ui.label(format!("keybindings: {}", self.extensions.list_keybindings().len()));
                 if ui.button("Close Panel").clicked() {
                     self.workbench.toggle_panel();
                 }
