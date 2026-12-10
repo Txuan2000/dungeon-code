@@ -23,3 +23,17 @@ This repository uses a unified local AI toolkit (`tools/ai_hub`, binary `dng-ai-
 
 - Never commit `.dng/` (contains `ai_hub.db`, downloaded ONNX weights, and `server_token`).
 - Never bypass workspace confinement or expose `.dng/server_token` in generated files.
+
+## M5 & M6 Status
+
+### M5 (Extensions + AI) - Completed
+- WASM extension API surface fully implemented with Command, View, Keybinding structs
+- ExtensionApi methods for registering/listing/getting all three
+- WasmHost with module loading infrastructure
+- ExtensionHost managing extensions
+- `cargo check --workspace` passes with zero errors across all crates
+
+### M6 (Beta Release) - In Progress
+- Auto-update mechanism implemented in `crates/app/src/update.rs`
+- Documentation created: `docs/m6-beta-release.md`, `docs/user_guide.md`, `docs/contributing.md`
+- Foundation ready for: packaged binaries, full auto-update, GitHub Actions release workflow
