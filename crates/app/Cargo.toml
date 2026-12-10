@@ -5,6 +5,10 @@ edition = "2024"
 license = "Apache-2.0"
 description = "Main application binary: workbench, editor, terminal, webviews, platform glue"
 
+[[bin]]
+name = "dng-code"
+path = "src/main.rs"
+
 [dependencies]
 # Workspace dependencies
 anyhow = { workspace = true }
