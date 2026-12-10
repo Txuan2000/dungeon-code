@@ -42,6 +42,16 @@ struct MainWindow {
     settings_edit_value: String,
     /// Last settings save message.
     settings_save_msg: Option<String>,
+    /// Terminal PTY session.
+    terminal: dng_terminal::pty::Pty,
+    /// Terminal output buffer.
+    terminal_output: String,
+    /// Terminal input buffer.
+    terminal_input: String,
+    /// Whether the terminal panel is open.
+    terminal_open: bool,
+    /// Last terminal action message.
+    terminal_msg: Option<String>,
 }
 
 impl Default for MainWindow {
@@ -62,6 +72,11 @@ impl Default for MainWindow {
             settings_edit_key: None,
             settings_edit_value: String::new(),
             settings_save_msg: None,
+            terminal: dng_terminal::pty::Pty::new(),
+            terminal_output: String::new(),
+            terminal_input: String::new(),
+            terminal_open: false,
+            terminal_msg: None,
         }
     }
 }
@@ -276,18 +291,30 @@ impl MainWindow {
                 ui.label(format!("keybindings: {}", self.extensions.list_keybindings().len()));
                 ui.add_space(6.0);
                 ui.separator();
+                ui.horizontal(|ui| {
+                    let search_sel = !self.settings_open && !self.terminal_open;
+                    if ui.selectable_label(search_sel, "Search").clicked() {
+                        self.settings_open = false;
+                        self.terminal_open = false;
+                    }
+                    if ui.selectable_label(self.settings_open, "Settings").clicked() {
+                        self.settings_open = true;
+                        self.terminal_open = false;
+                    }
+                    if ui.selectable_label(self.terminal_open, "Terminal").clicked() {
+                        self.terminal_open = true;
+                        self.settings_open = false;
+                    }
+                    if ui.button("Close Panel").clicked() {
+                        self.workbench.toggle_panel();
+                    }
+                });
                 if self.settings_open {
                     Self::settings_panel_ui(self, ui);
+                } else if self.terminal_open {
+                    Self::terminal_panel_ui(self, ui);
                 } else {
                     ui.label("Search results (G11)");
-                    ui.horizontal(|ui| {
-                        if ui.button("Settings").clicked() {
-                            self.settings_open = true;
-                        }
-                        if ui.button("Close Panel").clicked() {
-                            self.workbench.toggle_panel();
-                        }
-                    });
                 }
             });
         }
@@ -400,6 +427,44 @@ impl MainWindow {
             }
             if let Some(msg) = &self.settings_save_msg {
                 ui.colored_label(egui::Color32::YELLOW, msg);
+            }
+        });
+    }
+
+    /// Render the terminal panel (PTY output + input).
+    fn terminal_panel_ui(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Terminal");
+        ui.separator();
+        ui.horizontal(|ui| {
+            if ui.button("Spawn shell").clicked() {
+                match self.terminal.spawn("sh -i", None) {
+                    Ok(()) => self.terminal_msg = Some("Shell spawned (PTY read stubbed)".to_string()),
+                    Err(e) => self.terminal_msg = Some(format!("Spawn failed: {}", e)),
+                }
+            }
+            if ui.button("Clear").clicked() {
+                self.terminal_output.clear();
+            }
+        });
+        if let Some(msg) = &self.terminal_msg {
+            ui.colored_label(egui::Color32::YELLOW, msg);
+        }
+        ui.add_space(4.0);
+        ui.label("PTY output (read stubbed in dng-terminal):");
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            ui.label(&self.terminal_output);
+        });
+        ui.add_space(4.0);
+        ui.separator();
+        ui.horizontal(|ui| {
+            ui.text_edit_singleline(&mut self.terminal_input);
+            if ui.button("Send").clicked() || (ui.input(|i| i.key_pressed(egui::Key::Enter))) {
+                let line = std::mem::take(&mut self.terminal_input);
+                if !line.trim().is_empty() {
+                    self.terminal_output.push_str(&format!("> {}\n", line));
+                    // PTY write is stubbed in dng-terminal; echo input as placeholder output.
+                    self.terminal_output.push_str("    (PTY write stubbed)\n");
+                }
             }
         });
     }
