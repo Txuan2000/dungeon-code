@@ -28,3 +28,70 @@ jobs:
 
       - name: Run tests
         run: cargo test --workspace
+
+  build:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Build release binary
+        run: cargo build --release --all
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dng-app-release
+          path: target/**/*dng*
+
+  # M6 Beta Release workflow
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Build release binary
+        run: cargo build --release --all
+
+      - name: Create release
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: beta
+          name: Beta Release
+          body: |
+            # dng-code Beta Release
+
+            ## What's new
+            - Initial beta release with core functionality
+            - WASM extension API surface
+            - Auto-update mechanism
+            - Cross-platform terminal support
+
+          files: |
+            target/release/dng-app.exe
+            docs/user_guide.md
+            docs/contributing.md
