@@ -81,15 +81,37 @@ impl MainWindow {
             egui::SidePanel::left("sidebar").show(ctx, |ui| {
                 ui.heading("Explorer");
                 ui.separator();
-                if let Some(root) = self.sidebar.root().to_str() {
+
+                if self.sidebar.is_loading() {
+                    ui.label("Loading...");
+                } else if let Some(err) = self.sidebar.error() {
+                    ui.colored_label(egui::Color32::RED, err);
+                } else {
+                    let root = self.sidebar.root().to_string_lossy().to_string();
                     ui.label(root);
+                    ui.add_space(6.0);
+                    if ui.button("Refresh").clicked() {
+                        self.sidebar.load();
+                    }
+                    ui.add_space(6.0);
+                    ui.separator();
+                    ui.add_space(4.0);
+
+                    let mut open_path: Option<std::path::PathBuf> = None;
+                    let mut toggle_paths: Vec<std::path::PathBuf> = Vec::new();
+                    Self::render_explorer_nodes(
+                        ui,
+                        &self.sidebar.nodes(),
+                        &mut open_path,
+                        &mut toggle_paths,
+                    );
+                    for path in toggle_paths {
+                        self.sidebar.toggle_expand(&path);
+                    }
+                    if let Some(path) = open_path {
+                        self.open_file(path);
+                    }
                 }
-                ui.add_space(10.0);
-                if ui.button("Open Folder").clicked() {
-                    // TODO: Open folder dialog
-                }
-                ui.add_space(10.0);
-                ui.label("No folder opened");
             });
         }
 
@@ -155,12 +177,21 @@ impl MainWindow {
             }
         });
 
-        // Bottom panel - terminal, search, etc.
+        // Bottom panel - search, terminal, etc.
         if self.workbench.panel_visible() {
             egui::TopBottomPanel::bottom("bottom_panel").show(ctx, |ui| {
-                ui.heading("Panel");
+                ui.heading("Search");
                 ui.separator();
-                ui.label("Panel content coming in G10-G13");
+                let mut query = String::new();
+                ui.text_edit_singleline(&mut query);
+                ui.add_space(6.0);
+                if ui.button("Search").clicked() && !query.trim().is_empty() {
+                    // Search execution wired in G11; query captured above.
+                    let _ = query;
+                }
+                ui.add_space(6.0);
+                ui.separator();
+                ui.label("Search results (G11)");
                 if ui.button("Close Panel").clicked() {
                     self.workbench.toggle_panel();
                 }
@@ -177,6 +208,43 @@ impl MainWindow {
             self.status_bar.column = col;
             self.status_bar.ui(ui);
         });
+    }
+
+    /// Open a file: add a tab and load its content into the editor.
+    fn open_file(&mut self, path: std::path::PathBuf) {
+        let content = std::fs::read_to_string(&path).unwrap_or_default();
+        self.editor.set_content(&content);
+        self.current_file = Some(path.clone());
+        self.workbench.open_tab(path.clone());
+        self.sidebar.select(path);
+    }
+
+    /// Recursively render explorer tree nodes, collecting files to open and folders to toggle.
+    fn render_explorer_nodes(
+        ui: &mut egui::Ui,
+        nodes: &[crate::explorer::ExplorerNode],
+        open_path: &mut Option<std::path::PathBuf>,
+        toggle_paths: &mut Vec<std::path::PathBuf>,
+    ) {
+        for node in nodes {
+            if node.is_dir {
+                let label = node.path.file_name().unwrap_or_default().to_string_lossy();
+                let header = if node.expanded { "▼" } else { "▶" };
+                if ui.button(format!("{} {}", header, label)).clicked() {
+                    toggle_paths.push(node.path.clone());
+                }
+                if node.expanded && !node.children.is_empty() {
+                    ui.indent(node.path.to_string_lossy().as_ref(), |ui| {
+                        Self::render_explorer_nodes(ui, &node.children, open_path, toggle_paths);
+                    });
+                }
+            } else {
+                let label = node.path.file_name().unwrap_or_default().to_string_lossy();
+                if ui.selectable_label(false, format!("📄 {}", label)).clicked() {
+                    *open_path = Some(node.path.clone());
+                }
+            }
+        }
     }
 
     /// Handle keyboard shortcuts.
