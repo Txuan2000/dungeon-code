@@ -32,6 +32,16 @@ struct MainWindow {
     ext_load_path: String,
     /// Last extension load result message.
     ext_load_msg: Option<String>,
+    /// User settings (key/value store).
+    settings: dng_config::Settings,
+    /// Whether the settings panel is open.
+    settings_open: bool,
+    /// Settings editor: key being edited.
+    settings_edit_key: Option<String>,
+    /// Settings editor: value buffer.
+    settings_edit_value: String,
+    /// Last settings save message.
+    settings_save_msg: Option<String>,
 }
 
 impl Default for MainWindow {
@@ -47,8 +57,25 @@ impl Default for MainWindow {
             extensions: dng_extension_api::ExtensionApi::new().unwrap_or_default(),
             ext_load_path: String::new(),
             ext_load_msg: None,
+            settings: default_settings(),
+            settings_open: false,
+            settings_edit_key: None,
+            settings_edit_value: String::new(),
+            settings_save_msg: None,
         }
     }
+}
+
+/// Default user settings (mirrors dng-config defaults layer).
+fn default_settings() -> dng_config::Settings {
+    let mut s = dng_config::Settings::new();
+    let _ = s.set_typed("editor.fontSize".to_string(), 14i64);
+    let _ = s.set_typed("editor.insertSpaces".to_string(), true);
+    let _ = s.set_typed("editor.tabSize".to_string(), 4i64);
+    let _ = s.set_typed("editor.wordWrap".to_string(), "on".to_string());
+    let _ = s.set_typed("workbench.colorTheme".to_string(), "Default Dark+".to_string());
+    let _ = s.set_typed("files.autoSave".to_string(), "off".to_string());
+    s
 }
 
 impl MainWindow {
@@ -247,8 +274,20 @@ impl MainWindow {
                 ui.label(format!("commands: {}", self.extensions.list_commands().len()));
                 ui.label(format!("views: {}", self.extensions.list_views().len()));
                 ui.label(format!("keybindings: {}", self.extensions.list_keybindings().len()));
-                if ui.button("Close Panel").clicked() {
-                    self.workbench.toggle_panel();
+                ui.add_space(6.0);
+                ui.separator();
+                if self.settings_open {
+                    Self::settings_panel_ui(self, ui);
+                } else {
+                    ui.label("Search results (G11)");
+                    ui.horizontal(|ui| {
+                        if ui.button("Settings").clicked() {
+                            self.settings_open = true;
+                        }
+                        if ui.button("Close Panel").clicked() {
+                            self.workbench.toggle_panel();
+                        }
+                    });
                 }
             });
         }
@@ -299,6 +338,87 @@ impl MainWindow {
                     *open_path = Some(node.path.clone());
                 }
             }
+        }
+    }
+
+    /// Render the settings panel (key/value editor + save).
+    fn settings_panel_ui(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Settings");
+        ui.separator();
+        if ui.button("← Back to Search").clicked() {
+            self.settings_open = false;
+        }
+        ui.add_space(6.0);
+
+        // Collect settings keys to avoid borrow conflicts while editing
+        let keys: Vec<String> = self.settings.data().keys().cloned().collect();
+
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            for key in keys {
+                let value = self.settings.get(&key).cloned().unwrap_or_default();
+                let value_str = match &value {
+                    dng_config::SettingsValue::String(s) => s.clone(),
+                    dng_config::SettingsValue::Bool(b) => b.to_string(),
+                    dng_config::SettingsValue::Integer(i) => i.to_string(),
+                    dng_config::SettingsValue::Float(f) => f.to_string(),
+                    dng_config::SettingsValue::Null => String::new(),
+                    dng_config::SettingsValue::Array(_) => "[array]".to_string(),
+                    dng_config::SettingsValue::Object(_) => "{object}".to_string(),
+                };
+
+                ui.horizontal(|ui| {
+                    ui.label(&key);
+                    let value_str_clone = value_str.clone();
+                    if self.settings_edit_key.as_deref() == Some(&key) {
+                        ui.text_edit_singleline(&mut self.settings_edit_value);
+                        if ui.button("✓").clicked() {
+                            let new_val = dng_config::SettingsValue::String(
+                                std::mem::take(&mut self.settings_edit_value),
+                            );
+                            self.settings.set(key.clone(), new_val);
+                            self.settings_edit_key = None;
+                        }
+                        if ui.button("✕").clicked() {
+                            self.settings_edit_key = None;
+                        }
+                    } else {
+                        ui.label(&value_str);
+                        if ui.button("✎").clicked() {
+                            self.settings_edit_key = Some(key.clone());
+                            self.settings_edit_value = value_str_clone;
+                        }
+                    }
+                });
+            }
+        });
+
+        ui.add_space(6.0);
+        ui.separator();
+        ui.horizontal(|ui| {
+            if ui.button("Save settings.jsonc").clicked() {
+                self.save_settings();
+            }
+            if let Some(msg) = &self.settings_save_msg {
+                ui.colored_label(egui::Color32::YELLOW, msg);
+            }
+        });
+    }
+
+    /// Persist settings to settings.jsonc in the config directory.
+    fn save_settings(&mut self) {
+        let config_dir = if let Ok(dir) = std::env::var("APPDATA") {
+            std::path::PathBuf::from(dir).join("dng-code")
+        } else if let Ok(dir) = std::env::var("HOME") {
+            std::path::PathBuf::from(dir).join(".config").join("dng-code")
+        } else {
+            std::path::PathBuf::from(".").join("dng-code")
+        };
+        let _ = std::fs::create_dir_all(&config_dir);
+        let path = config_dir.join("settings.jsonc");
+        let json = serde_json::to_string_pretty(&self.settings.to_json()).unwrap_or_default();
+        match std::fs::write(&path, json) {
+            Ok(()) => self.settings_save_msg = Some(format!("Saved to {}", path.display())),
+            Err(e) => self.settings_save_msg = Some(format!("Save failed: {}", e)),
         }
     }
 
