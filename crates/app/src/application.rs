@@ -577,10 +577,28 @@ impl Application {
     /// Run the application event loop.
     /// This blocks until the window is closed.
     pub fn run() -> anyhow::Result<()> {
+        // Load embedded app icon.
+        let icon_bytes = include_bytes!("../resources/icon.png");
+        let icon = image::load_from_memory(icon_bytes)
+            .ok()
+            .and_then(|img| {
+                let rgba = img.to_rgba8();
+                let (width, height) = rgba.dimensions();
+                Some(egui::IconData {
+                    width,
+                    height,
+                    rgba: rgba.into_raw(),
+                })
+            });
+
+        let mut viewport = egui::ViewportBuilder::default()
+            .with_inner_size([1024.0, 768.0])
+            .with_title("dng-code");
+        if let Some(icon) = icon {
+            viewport = viewport.with_icon(std::sync::Arc::new(icon));
+        }
         let options = eframe::NativeOptions {
-            viewport: egui::ViewportBuilder::default()
-                .with_inner_size([1024.0, 768.0])
-                .with_title("dng-code"),
+            viewport,
             ..Default::default()
         };
 
