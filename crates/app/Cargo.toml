@@ -75,7 +75,6 @@ brotli = { workspace = true }
 image = { workspace = true }
 ico = { workspace = true }
 tiktoken-rs = { workspace = true }
-egui = { workspace = true }
 
 # Local crates
 dng-config = { path = "../config" }
@@ -91,9 +90,11 @@ dng-code-mode = { path = "../code_mode" }
 dng-extension-api = { path = "../extension_api" }
 dng-syntax = { path = "../syntax" }
 
+# GUI backend: egui
+egui = { workspace = true }
+eframe = { workspace = true }
+
 [dev-dependencies]
 proptest = { workspace = true }
 pretty_assertions = { workspace = true }
 rstest = { workspace = true }
-
-# GUI backend: egui

@@ -145,3 +145,4 @@ unicode-segmentation = "1.0"
 
 # GUI
 egui = "0.29"
+eframe = "0.29"
