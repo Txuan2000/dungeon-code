@@ -2,6 +2,7 @@
 //! Initializes the egui framework and runs the main event loop.
 
 use eframe::egui;
+use std::path::PathBuf;
 
 /// Main application state for dng-code.
 pub struct Application {
@@ -17,6 +18,10 @@ struct MainWindow {
     title: String,
     /// Whether the window should close.
     should_close: bool,
+    /// Sidebar state.
+    sidebar: crate::explorer::Explorer,
+    /// Status bar state.
+    status_bar: crate::status_bar::StatusBar,
 }
 
 impl Default for MainWindow {
@@ -25,6 +30,8 @@ impl Default for MainWindow {
             workbench: crate::workbench::Workbench::new(),
             title: "dng-code".to_string(),
             should_close: false,
+            sidebar: crate::explorer::Explorer::new(std::env::current_dir().unwrap_or_default()),
+            status_bar: crate::status_bar::StatusBar::new(),
         }
     }
 }
@@ -37,6 +44,7 @@ impl MainWindow {
 
     /// Render the UI for one frame.
     fn ui(&mut self, ctx: &egui::Context) {
+        // Top panel - menu bar
         egui::TopBottomPanel::top("top_panel").show(ctx, |ui| {
             egui::menu::bar(ui, |ui| {
                 if ui.button("File").clicked() {
@@ -59,30 +67,97 @@ impl MainWindow {
             });
         });
 
-        egui::SidePanel::left("sidebar").show(ctx, |ui| {
-            ui.heading("Explorer");
-            ui.separator();
-            ui.label("No folder opened");
-            ui.add_space(10.0);
-            if ui.button("Open Folder").clicked() {
-                // TODO: Open folder dialog
-            }
-        });
+        // Left sidebar - file explorer
+        if self.workbench.sidebar_visible() {
+            egui::SidePanel::left("sidebar").show(ctx, |ui| {
+                ui.heading("Explorer");
+                ui.separator();
+                if let Some(root) = self.sidebar.root().to_str() {
+                    ui.label(root);
+                }
+                ui.add_space(10.0);
+                if ui.button("Open Folder").clicked() {
+                    // TODO: Open folder dialog
+                }
+                ui.add_space(10.0);
+                ui.label("No folder opened");
+            });
+        }
 
+        // Central panel - editor area
         egui::CentralPanel::default().show(ctx, |ui| {
             ui.heading("Editor");
             ui.separator();
-            ui.label("No file open");
-            ui.add_space(10.0);
-            ui.label(format!("Workbench splits: {}", self.workbench.splits()));
+
+            // Collect tab info before rendering to avoid borrow conflicts
+            let tabs: Vec<(usize, String, bool)> = self
+                .workbench
+                .tabs()
+                .iter()
+                .enumerate()
+                .map(|(i, tab)| {
+                    let is_active = self.workbench.active_tab() == Some(tab);
+                    let title = if tab.modified {
+                        format!("● {}", tab.title)
+                    } else {
+                        tab.title.clone()
+                    };
+                    (i, title, is_active)
+                })
+                .collect();
+
+            let mut tab_to_close: Option<usize> = None;
+
+            if !tabs.is_empty() {
+                egui::ScrollArea::horizontal().show(ui, |ui| {
+                    for (i, title, is_active) in &tabs {
+                        if ui.selectable_label(*is_active, title).clicked() {
+                            // Tab clicked - activate it (handled by workbench state)
+                        }
+                        if ui.button("✕").on_hover_text("Close tab").clicked() {
+                            tab_to_close = Some(*i);
+                        }
+                    }
+                });
+                ui.separator();
+            }
+
+            // Handle tab close after egui context is released
+            if let Some(close_idx) = tab_to_close {
+                self.workbench.close_tab(close_idx);
+            }
+
+            // Editor content
+            if let Some(active_tab) = self.workbench.active_tab() {
+                if let Some(path_str) = active_tab.path.to_str() {
+                    ui.label(format!("Editing: {}", path_str));
+                }
+                ui.add_space(10.0);
+                ui.label("No content yet - editor core coming in G9");
+            } else {
+                ui.centered_and_justified(|ui| {
+                    ui.label("No file open");
+                    ui.add_space(10.0);
+                    ui.label("Open a file from the sidebar or use File > Open");
+                });
+            }
         });
 
+        // Bottom panel - terminal, search, etc.
+        if self.workbench.panel_visible() {
+            egui::TopBottomPanel::bottom("bottom_panel").show(ctx, |ui| {
+                ui.heading("Panel");
+                ui.separator();
+                ui.label("Panel content coming in G10-G13");
+                if ui.button("Close Panel").clicked() {
+                    self.workbench.toggle_panel();
+                }
+            });
+        }
+
+        // Bottom status bar
         egui::TopBottomPanel::bottom("status_bar").show(ctx, |ui| {
-            ui.label("dng-code 0.1.0-beta");
-            ui.separator();
-            ui.label("UTF-8");
-            ui.separator();
-            ui.label("Line 1, Col 1");
+            self.status_bar.ui(ui);
         });
     }
 }
@@ -130,7 +205,6 @@ mod tests {
     #[test]
     fn test_application_new() {
         let app = Application::new();
-        // Just verify it can be constructed without panicking
         let _ = app;
     }
 
@@ -139,5 +213,34 @@ mod tests {
         let window = MainWindow::default();
         assert_eq!(window.title, "dng-code");
         assert!(!window.should_close);
+    }
+
+    #[test]
+    fn test_workbench_tab_operations() {
+        let mut wb = crate::workbench::Workbench::new();
+        assert_eq!(wb.tabs().len(), 0);
+
+        wb.open_tab(std::path::PathBuf::from("/test/file.rs"));
+        assert_eq!(wb.tabs().len(), 1);
+        assert_eq!(wb.active_tab().unwrap().title, "file.rs");
+
+        wb.open_tab(std::path::PathBuf::from("/test/main.rs"));
+        assert_eq!(wb.tabs().len(), 2);
+
+        wb.close_tab(0);
+        assert_eq!(wb.tabs().len(), 1);
+    }
+
+    #[test]
+    fn test_workbench_sidebar_panel_toggle() {
+        let mut wb = crate::workbench::Workbench::new();
+        assert!(wb.sidebar_visible());
+        assert!(!wb.panel_visible());
+
+        wb.toggle_sidebar();
+        assert!(!wb.sidebar_visible());
+
+        wb.toggle_panel();
+        assert!(wb.panel_visible());
     }
 }
