@@ -22,6 +22,10 @@ struct MainWindow {
     sidebar: crate::explorer::Explorer,
     /// Status bar state.
     status_bar: crate::status_bar::StatusBar,
+    /// Active editor instance.
+    editor: crate::editor::Editor,
+    /// Current file path (None if unsaved).
+    current_file: Option<PathBuf>,
 }
 
 impl Default for MainWindow {
@@ -32,6 +36,8 @@ impl Default for MainWindow {
             should_close: false,
             sidebar: crate::explorer::Explorer::new(std::env::current_dir().unwrap_or_default()),
             status_bar: crate::status_bar::StatusBar::new(),
+            editor: crate::editor::Editor::new(),
+            current_file: None,
         }
     }
 }
@@ -44,6 +50,9 @@ impl MainWindow {
 
     /// Render the UI for one frame.
     fn ui(&mut self, ctx: &egui::Context) {
+        // Handle keyboard shortcuts
+        self.handle_keyboard(ctx);
+
         // Top panel - menu bar
         egui::TopBottomPanel::top("top_panel").show(ctx, |ui| {
             egui::menu::bar(ui, |ui| {
@@ -133,7 +142,10 @@ impl MainWindow {
                     ui.label(format!("Editing: {}", path_str));
                 }
                 ui.add_space(10.0);
-                ui.label("No content yet - editor core coming in G9");
+
+                // Render the editor widget
+                self.editor.has_focus = true;
+                let _response = ui.add(&mut self.editor);
             } else {
                 ui.centered_and_justified(|ui| {
                     ui.label("No file open");
@@ -157,8 +169,83 @@ impl MainWindow {
 
         // Bottom status bar
         egui::TopBottomPanel::bottom("status_bar").show(ctx, |ui| {
+            let (line, col) = {
+                let pos = self.editor.cursor();
+                (pos.line + 1, pos.column + 1)
+            };
+            self.status_bar.line = line;
+            self.status_bar.column = col;
             self.status_bar.ui(ui);
         });
+    }
+
+    /// Handle keyboard shortcuts.
+    fn handle_keyboard(&mut self, ctx: &egui::Context) {
+        if !self.editor.has_focus {
+            return;
+        }
+
+        let input = ctx.input(|i| i.clone());
+
+        // Ctrl+S: Save
+        if input.modifiers.command && input.key_pressed(egui::Key::S) {
+            // TODO: Save file
+        }
+
+        // Ctrl+O: Open file
+        if input.modifiers.command && input.key_pressed(egui::Key::O) {
+            // TODO: Open file dialog
+        }
+
+        // Ctrl+N: New file
+        if input.modifiers.command && input.key_pressed(egui::Key::N) {
+            self.editor.set_content("");
+            self.current_file = None;
+            self.workbench.open_tab(PathBuf::from("Untitled"));
+        }
+
+        // Ctrl+Z: Undo
+        if input.modifiers.command && input.key_pressed(egui::Key::Z) {
+            self.editor.buffer.undo();
+        }
+
+        // Ctrl+Y or Ctrl+Shift+Z: Redo
+        if input.modifiers.command && input.key_pressed(egui::Key::Y) {
+            self.editor.buffer.redo();
+        }
+
+        // Ctrl+C: Copy
+        if input.modifiers.command && input.key_pressed(egui::Key::C) {
+            if let Some(text) = self.editor.selected_text() {
+                // TODO: Set clipboard
+                let _ = text;
+            }
+        }
+
+        // Ctrl+V: Paste
+        if input.modifiers.command && input.key_pressed(egui::Key::V) {
+            // TODO: Get from clipboard
+        }
+
+        // Ctrl+X: Cut
+        if input.modifiers.command && input.key_pressed(egui::Key::X) {
+            if let Some(text) = self.editor.selected_text() {
+                // TODO: Set clipboard and delete
+                let _ = text;
+            }
+        }
+
+        // Ctrl+F: Find
+        if input.modifiers.command && input.key_pressed(egui::Key::F) {
+            // TODO: Open find dialog
+        }
+
+        // Ctrl+A: Select all
+        if input.modifiers.command && input.key_pressed(egui::Key::A) {
+            self.editor.begin_selection();
+            self.editor.move_cursor_buffer_end();
+            self.editor.extend_selection_to_cursor();
+        }
     }
 }
 
