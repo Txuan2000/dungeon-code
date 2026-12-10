@@ -1,1 +1,66 @@
-//! update module\n//! Auto-update mechanism for dng-app.\n\nuse crate::error::Result;\nuse serde::{Deserialize, Serialize};\nuse std::path::Path;\n\n/// Release information for an available update.\n#[derive(Debug, Clone, Serialize, Deserialize)]\npub struct ReleaseInfo {\n    /// Version string (semver).\n    pub version: String,\n    /// Download URL for the release.\n    pub url: String,\n    /// Whether this is a forced update.\n    pub forced: bool,\n    /// Release notes.\n    pub notes: String,\n}\n\n/// Check for available updates.\n/// Returns Some(ReleaseInfo) if an update is available, None if up to date.\npub async fn check_for_update() -> Option<ReleaseInfo> {\n    // TODO: Implement actual update checking logic\n    // This would typically query a remote endpoint for latest release\n    None\n}\n\n/// Download and apply an update.\n/// Returns result indicating success/failure.\npub async fn apply_update(_release: &ReleaseInfo) -> Result<()> {\n    // TODO: Implement actual update downloading and applying\n    Ok(())\n}\n\n/// Get the current application version.\npub fn current_version() -> String {\n    // TODO: Read from cargo pkginfo or embedded version\n    env!("CARGO_PKG_VERSION").to_string()\n}\n
+//! update module
+//! Auto-update mechanism for dng-app.
+
+use anyhow::Result;
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+
+/// Repository owner/name for update checks.
+const REPO_OWNER: &str = "Txuan2000";
+const REPO_NAME: &str = "dungeon-code";
+
+/// Release information for an available update.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReleaseInfo {
+    /// Version string (semver).
+    pub version: String,
+    /// Download URL for the release.
+    pub url: String,
+    /// Whether this is a forced update.
+    pub forced: bool,
+    /// Release notes.
+    pub notes: String,
+}
+
+/// Check for available updates by querying GitHub API.
+/// Returns Some(ReleaseInfo) if an update is available, None if up to date.
+pub async fn check_for_update() -> Option<ReleaseInfo> {
+    let client = reqwest::Client::new();
+    let api_url = format!("https://api.github.com/repos/{}/{}/releases/latest", REPO_OWNER, REPO_NAME);
+
+    match client.get(&api_url).send().await {
+        Ok(response) => {
+            if response.status().is_success() {
+                match response.json::<Vec<ReleaseInfo>>().await {
+                    Ok(releases) => {
+                        if let Some(release) = releases.first() {
+                            // Compare versions - simple string comparison
+                            let current = current_version();
+                            if release.version > current {
+                                return Some(release.clone());
+                            }
+                        }
+                        None
+                    }
+                    Err(_) => None,
+                }
+            } else {
+                None
+            }
+        }
+        Err(_) => None,
+    }
+}
+
+/// Download and apply an update.
+/// Returns result indicating success/failure.
+pub async fn apply_update(_release: &ReleaseInfo) -> Result<()> {
+    // TODO: Implement actual update downloading and applying
+    Ok(())
+}
+
+/// Get the current application version.
+pub fn current_version() -> String {
+    // TODO: Read from cargo pkginfo or embedded version
+    env!("CARGO_PKG_VERSION").to_string()
+}
