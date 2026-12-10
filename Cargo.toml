@@ -47,10 +47,11 @@ ripgrep = "16.0"
 portable-pty = "0.9"
 
 # LSP
-tower-lsp = { version = "0.23", features = ["full"] }
+tower-lsp = { version = "0.20", features = ["tokio", "proposed"] }
 lsp-types = "0.96"
 lsp-server = "0.9"
 jsonrpc = "0.21"
+jsonrpc-core = "18.0"
 tower = { version = "0.4", features = ["full"] }
 tower-service = "0.3"
 
