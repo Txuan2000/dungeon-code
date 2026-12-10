@@ -1,0 +1,35 @@
+[package]
+name = "dng-storage"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "SQLite key-value storage, storage.json state, user data profiles"
+
+[dependencies]
+anyhow = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+futures = { workspace = true }
+sqlx = { workspace = true }
+rusqlite = { workspace = true }
+redb = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+indexmap = { workspace = true }
+parking_lot = { workspace = true }
+dashmap = { workspace = true }
+once_cell = { workspace = true }
+blake3 = { workspace = true }
+
+dng-config = { path = "../config" }
+dng-files = { path = "../files" }
+
+[dev-dependencies]
+proptest = { workspace = true }
+pretty_assertions = { workspace = true }
+rstest = { workspace = true }
+
+# No unsafe code
+# #![forbid(unsafe_code)]

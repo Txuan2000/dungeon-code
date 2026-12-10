@@ -1,0 +1,36 @@
+[package]
+name = "dng-extension-api"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Extension API for WASM-based extensions (Tree-sitter grammars, language servers, debug adapters)"
+
+[dependencies]
+anyhow = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+futures = { workspace = true }
+async-trait = { workspace = true }
+wasmtime = { workspace = true }
+wasmtime-wasi = { version = "25" }
+wit-bindgen = { version = "0.37" }
+uuid = { workspace = true }
+chrono = { workspace = true }
+indexmap = { workspace = true }
+smallvec = { workspace = true }
+parking_lot = { workspace = true }
+dashmap = { workspace = true }
+once_cell = { workspace = true }
+
+dng-config = { path = "../config" }
+dng-files = { path = "../files" }
+dng-storage = { path = "../storage" }
+dng-lsp = { path = "../lsp" }
+dng-syntax = { path = "../syntax" }
+
+[dev-dependencies]
+proptest = { workspace = true }
+pretty_assertions = { workspace = true }
+rstest = { workspace = true }

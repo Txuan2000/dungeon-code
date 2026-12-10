@@ -1,0 +1,32 @@
+[workspace]
+members = ["."]
+resolver = "2"
+
+[package]
+name = "dng-ai-hub"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Shared multi-agent knowledge, local SQLite prompt/response cache, local ONNX embeddings, deterministic code tools, MCP server, and HTTP/OpenAPI backend"
+
+[dependencies]
+anyhow = "1.0"
+axum = { version = "0.8", features = ["json"] }
+blake3 = "1.8"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4.5", features = ["derive"] }
+fastembed = { version = "7.8", default-features = false, features = ["bert-text", "hf-hub-native-tls", "fancy-regex"] }
+candle-core = "0.11"
+ignore = "0.4"
+regex = "1.11"
+rusqlite = { version = "0.41", default-features = false, features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.0", features = ["full"] }
+tower-http = { version = "0.6", features = ["cors"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1.0", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3.14"

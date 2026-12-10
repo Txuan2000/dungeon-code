@@ -1,0 +1,37 @@
+[package]
+name = "dng-terminal"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Terminal screen: libghostty-vt behind the types the terminal draws from"
+
+[dependencies]
+anyhow = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+futures = { workspace = true }
+async-trait = { workspace = true }
+async-channel = { workspace = true }
+async-lock = { workspace = true }
+portable-pty = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+indexmap = { workspace = true }
+smallvec = { workspace = true }
+parking_lot = { workspace = true }
+dashmap = { workspace = true }
+once_cell = { workspace = true }
+ropey = { workspace = true }
+unicode-segmentation = { workspace = true }
+unicode-normalization = { workspace = true }
+
+dng-config = { path = "../config" }
+dng-files = { path = "../files" }
+dng-diff = { path = "../diff" }
+
+[dev-dependencies]
+proptest = { workspace = true }
+pretty_assertions = { workspace = true }
+rstest = { workspace = true }

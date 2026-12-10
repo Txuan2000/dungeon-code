@@ -1,0 +1,1 @@
+//! markdown_preview module (stub)\n//! Placeholder implementation for future M2-M6 work.\n\npub mod markdown_preview {\n    pub struct Stub;\n    impl Stub {\n        pub fn new() -> Self { Stub }\n    }\n}\n

@@ -1,0 +1,25 @@
+[package]
+name = "dng-diff"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Line and character diff algorithms"
+
+[dependencies]
+anyhow = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+diff = { workspace = true }
+similar = { workspace = true }
+ropey = { workspace = true }
+unicode-segmentation = { workspace = true }
+smallvec = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
+pretty_assertions = { workspace = true }
+rstest = { workspace = true }
+
+# No unsafe code
+# #![forbid(unsafe_code)]

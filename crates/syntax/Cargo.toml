@@ -1,0 +1,43 @@
+[package]
+name = "dng-syntax"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Syntax highlighting, Tree-sitter integration, rope-based text buffers"
+
+[dependencies]
+anyhow = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+futures = { workspace = true }
+tree-sitter = { workspace = true }
+wasmtime = { workspace = true }
+tree-sitter-language = { workspace = true }
+ropey = { workspace = true }
+unicode-segmentation = { workspace = true }
+unicode-normalization = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+indexmap = { workspace = true }
+smallvec = { workspace = true }
+parking_lot = { workspace = true }
+dashmap = { workspace = true }
+once_cell = { workspace = true }
+blake3 = { workspace = true }
+diff = { workspace = true }
+similar = { workspace = true }
+
+dng-config = { path = "../config" }
+dng-files = { path = "../files" }
+dng-textmate = { path = "../textmate" }
+dng-diff = { path = "../diff" }
+
+[dev-dependencies]
+proptest = { workspace = true }
+pretty_assertions = { workspace = true }
+rstest = { workspace = true }
+
+# No unsafe code
+# #![forbid(unsafe_code)]

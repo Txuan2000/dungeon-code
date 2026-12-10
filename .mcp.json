@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "dng-ai-hub": {
+      "args": [
+        "--root",
+        "\\\\?\\D:\\ws\\rust\\dng-code",
+        "mcp"
+      ],
+      "command": "\\\\?\\D:\\ws\\rust\\dng-code\\tools\\ai_hub\\target\\release\\dng-ai-hub.exe"
+    }
+  }
+}

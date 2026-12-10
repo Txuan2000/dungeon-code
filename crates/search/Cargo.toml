@@ -1,0 +1,39 @@
+[package]
+name = "dng-search"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "File and text search over ripgrep, and the query builder"
+
+[dependencies]
+anyhow = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+futures = { workspace = true }
+async-trait = { workspace = true }
+async-channel = { workspace = true }
+async-lock = { workspace = true }
+ignore = { workspace = true }
+glob = { workspace = true }
+walkdir = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+indexmap = { workspace = true }
+smallvec = { workspace = true }
+parking_lot = { workspace = true }
+dashmap = { workspace = true }
+once_cell = { workspace = true }
+ropey = { workspace = true }
+
+dng-config = { path = "../config" }
+dng-files = { path = "../files" }
+
+[dev-dependencies]
+proptest = { workspace = true }
+pretty_assertions = { workspace = true }
+rstest = { workspace = true }
+
+# No unsafe code
+# #![forbid(unsafe_code)]

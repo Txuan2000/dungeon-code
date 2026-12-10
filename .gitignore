@@ -1,0 +1,9 @@
+/target/
+**/target/
+*.exe
+*.dll
+*.rlib
+.dng/
+.fastembed_cache/
+**/*.rs.bk
+*.pdb

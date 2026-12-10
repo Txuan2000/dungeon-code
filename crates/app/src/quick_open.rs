@@ -1,0 +1,1 @@
+//! quick_open module (stub)\n//! Placeholder implementation for future M2-M6 work.\n\npub mod quick_open {\n    pub struct Stub;\n    impl Stub {\n        pub fn new() -> Self { Stub }\n    }\n}\n

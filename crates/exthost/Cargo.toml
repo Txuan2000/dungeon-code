@@ -1,0 +1,17 @@
+[package]
+name = "dng-exthost"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Extension host for WASM extensions"
+
+[dependencies]
+anyhow = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+wasmtime = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
+pretty_assertions = { workspace = true }
+rstest = { workspace = true }
