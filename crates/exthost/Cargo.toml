@@ -10,6 +10,7 @@ anyhow = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
 wasmtime = { workspace = true }
+dng-extension-api = { path = "../extension_api" }
 
 [dev-dependencies]
 proptest = { workspace = true }

@@ -1,1 +1,12 @@
-//! terminal module (stub)\n//! Placeholder implementation for future M2-M6 work.\n\npub mod terminal {\n    pub struct Stub;\n    impl Stub {\n        pub fn new() -> Self { Stub }\n    }\n}\n
+//! Terminal module for PTY-based terminal emulation.
+
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
+#![warn(clippy::all)]
+#![warn(clippy::pedantic)]
+#![allow(clippy::module_name_repetitions)]
+
+pub mod terminal {
+    /// Terminal screen interface
+    pub use dng_terminal::Terminal;
+}

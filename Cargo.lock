@@ -1697,6 +1697,7 @@ name = "dng-exthost"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "dng-extension-api",
  "pretty_assertions",
  "proptest",
  "rstest",
@@ -1787,6 +1788,7 @@ dependencies = [
  "anyhow",
  "async-channel",
  "async-lock",
+ "async-openai",
  "async-trait",
  "blake3",
  "chrono",

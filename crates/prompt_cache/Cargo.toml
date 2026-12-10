@@ -30,6 +30,9 @@ sqlx = { workspace = true }
 dng-config = { path = "../config" }
 dng-storage = { path = "../storage" }
 
+# LLM provider integration
+async-openai = { workspace = true }
+
 [dev-dependencies]
 proptest = { workspace = true }
 pretty_assertions = { workspace = true }
