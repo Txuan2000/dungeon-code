@@ -73,7 +73,7 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   `settings.save()` giống công tắc word wrap hiện có.
 - **Kiểm tra**: `cargo check -p dng-app`
 - **Yêu cầu bắt buộc**:
-  - [ ] Hai công tắc hiển thị trạng thái hiện tại và lưu khi bật/tắt.
+  - [x] Hai công tắc hiển thị trạng thái hiện tại và lưu khi bật/tắt.
 
 ### Giai đoạn 2 — Thư mục gần đây và phiên làm việc
 
