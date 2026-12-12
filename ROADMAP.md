@@ -205,7 +205,7 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   test chứng minh ghi 1500 dòng thì còn đúng 1000 dòng mới nhất.
 - **Kiểm tra**: `cargo test -p dng-app --lib log`
 - **Yêu cầu bắt buộc**:
-  - [ ] Nút xóa hoạt động; test giới hạn pass.
+  - [x] Nút xóa hoạt động; test giới hạn pass.
 
 ### Giai đoạn 6 — Tài liệu và nghiệm thu
 

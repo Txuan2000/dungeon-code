@@ -117,10 +117,10 @@ mod tests {
     #[test]
     fn log_is_bounded() {
         let mut log = OutputLog::default();
-        for i in 0..MAX_ENTRIES + 5 {
+        for i in 0..1500 {
             log.info(i.to_string());
         }
         assert_eq!(log.entries().len(), MAX_ENTRIES);
-        assert_eq!(log.entries()[0].message, "5");
+        assert_eq!(log.entries()[0].message, "500");
     }
 }

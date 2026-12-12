@@ -142,7 +142,7 @@ impl Workspace {
         let body = match self.panel_tab {
             PanelTab::Terminal => self.render_terminal(glass, cx).into_any_element(),
             PanelTab::Problems => self.render_problems(glass, cx).into_any_element(),
-            PanelTab::Output => self.render_output(glass).into_any_element(),
+            PanelTab::Output => self.render_output(glass, cx).into_any_element(),
         };
         v_flex()
             .size_full()
@@ -231,21 +231,43 @@ impl Workspace {
             }))
     }
 
-    fn render_output(&self, glass: Glass) -> impl IntoElement {
-        div()
-            .id("output")
+    fn render_output(&self, glass: Glass, cx: &mut Context<Self>) -> impl IntoElement {
+        v_flex()
+            .id("output-panel")
             .size_full()
-            .px_3()
-            .overflow_y_scroll()
-            .text_xs()
-            .children(self.output.entries().iter().map(|e| {
-                let color = match e.level {
-                    LogLevel::Info => glass.text,
-                    LogLevel::Warn => glass.warning,
-                    LogLevel::Error => glass.error,
-                };
-                h_flex().gap_2().child(div().text_color(glass.muted).child(e.timestamp.clone())).child(div().text_color(color).child(e.message.clone()))
-            }))
+            .child(
+                h_flex()
+                    .justify_between()
+                    .px_3()
+                    .py_1()
+                    .border_b_1()
+                    .border_color(glass.rim_strong)
+                    .child(div().text_xs().text_color(glass.muted).child("Output"))
+                    .child(
+                        Button::new("clear-output")
+                            .label("Xóa")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.output.clear();
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .id("output")
+                    .flex_1()
+                    .px_3()
+                    .overflow_y_scroll()
+                    .text_xs()
+                    .children(self.output.entries().iter().map(|e| {
+                        let color = match e.level {
+                            LogLevel::Info => glass.text,
+                            LogLevel::Warn => glass.warning,
+                            LogLevel::Error => glass.error,
+                        };
+                        h_flex().gap_2().child(div().text_color(glass.muted).child(e.timestamp.clone())).child(div().text_color(color).child(e.message.clone()))
+                    })),
+            )
     }
 
     /// Settings page shown as an editor tab: grouped rows, macOS-style switches and steppers.
