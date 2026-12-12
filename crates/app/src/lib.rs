@@ -2,6 +2,7 @@
 //! Kept out of the GPUI binary so it builds and tests fast.
 
 pub mod files;
+pub mod goto;
 pub mod log;
 pub mod quick_open;
 pub mod search_model;

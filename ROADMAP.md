@@ -22,8 +22,8 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   Thêm `pub mod goto;` vào `lib.rs` (giữ thứ tự chữ cái). Có `#[cfg(test)] mod tests` phủ mọi trường hợp trên.
 - **Kiểm tra**: `cargo test -p dng-app --lib goto`
 - **Yêu cầu bắt buộc**:
-  - [ ] `parse_goto` đúng cho mọi dạng nhập nêu trên, không panic với chuỗi bất kỳ.
-  - [ ] Có ít nhất 6 assert trong test, gồm đúng các ví dụ trên.
+  - [x] `parse_goto` đúng cho mọi dạng nhập nêu trên, không panic với chuỗi bất kỳ.
+  - [x] Có ít nhất 6 assert trong test, gồm đúng các ví dụ trên.
 
 #### T02: Lệnh "Go to Line" (Ctrl+G)
 - **Phạm vi**: `crates/app/src/workspace.rs`, `crates/app/src/quick_open.rs`, `crates/app/src/palette.rs`
