@@ -46,8 +46,8 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   Khai báo `pub mod save_hooks;` trong `lib.rs`. Unit test cho LF, CRLF, file rỗng, nhiều dòng trống cuối file.
 - **Kiểm tra**: `cargo test -p dng-app --lib save_hooks`
 - **Yêu cầu bắt buộc**:
-  - [ ] Cả hai cờ tắt thì trả về đúng văn bản gốc.
-  - [ ] Test phủ LF, CRLF, rỗng, nhiều dòng trống cuối.
+  - [x] Cả hai cờ tắt thì trả về đúng văn bản gốc.
+  - [x] Test phủ LF, CRLF, rỗng, nhiều dòng trống cuối.
 
 #### T04: Áp dụng dọn văn bản khi lưu theo setting
 - **Phạm vi**: `crates/app/src/settings.rs`, `crates/app/src/workspace.rs`
