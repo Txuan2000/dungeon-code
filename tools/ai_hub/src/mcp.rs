@@ -416,6 +416,16 @@ pub fn execute_tool(state: &HubState, name: &str, args: Value) -> Result<Value> 
         ),
         "dng_gui_dialogs" => gui::dialogs(&state.paths, args.get("close").and_then(|v| v.as_bool()).unwrap_or(false)),
         "dng_gui_stop" => gui::stop(&state.paths),
+        "dng_code_mode" => {
+            let o = crate::codemode::run(
+                &state.paths,
+                str_arg(&args, "script")?,
+                !args.get("read_only").and_then(|v| v.as_bool()).unwrap_or(false),
+                args.get("read_budget").and_then(|v| v.as_u64()).unwrap_or(20000) as usize,
+            );
+            Ok(json!({ "ok": o.ok, "report": crate::codemode::report(&o), "reads": o.reads, "files": o.files }))
+        }
+        "dng_autopilot_status" => Ok(json!({ "status": crate::autopilot::status(&state.paths)? })),
         _ => anyhow::bail!("unknown tool '{name}'"),
     }
 }
@@ -488,6 +498,24 @@ pub fn mcp_tool_definitions() -> Value {
             "name": "dng_gui_dialogs",
             "description": "List native OS dialogs opened by the app (file pickers, message boxes); with close=true move them off-screen and cancel them so they don't disturb the user.",
             "inputSchema": { "type": "object", "properties": { "close": { "type": "boolean", "default": false } } }
+        },
+        {
+            "name": "dng_code_mode",
+            "description": "Code mode: run ONE block of calls in a single round trip. Reads: repo.read(path, start, end), repo.symbols(path), repo.search(text[, dir]), repo.tree(dir). Edits: edit.replace(path, old, new), edit.insert_after(path, anchor, text), edit.insert_before(path, anchor, text), edit.create(path, text), edit.append(path, text), edit.delete(path, old). Use raw strings r\"\"\"...\"\"\" for code. Edits are validated in memory (old/anchor must match exactly once) and written only if all succeed.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "script": { "type": "string", "description": "The calls, one per line (a ```dng fenced block is fine)" },
+                    "read_only": { "type": "boolean", "default": false },
+                    "read_budget": { "type": "integer", "default": 20000 }
+                },
+                "required": ["script"]
+            }
+        },
+        {
+            "name": "dng_autopilot_status",
+            "description": "Progress of the roadmap autopilot (dng-ai-hub autopilot): running or not, tasks done/blocked, current task, last log lines.",
+            "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "dng_gui_stop",

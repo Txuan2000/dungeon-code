@@ -1,0 +1,8 @@
+# Local agent (D:\ws\rust\agent) settings for dng-code. Skills come from .claude/skills (synced from .ai/skills).
+verify = "cargo check -p dng-app"
+allow = [
+  "git status", "git diff", "git log",
+  "tools/ai_hub/target/release/dng-ai-hub.exe autopilot",
+  "tools/ai_hub/target/release/dng-ai-hub.exe codemode",
+  "cargo check", "cargo test -p dng-app",
+]

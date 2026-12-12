@@ -749,6 +749,7 @@ dependencies = [
  "tower-http",
  "tracing",
  "tracing-subscriber",
+ "ureq",
  "uuid",
  "windows-sys 0.60.2",
 ]

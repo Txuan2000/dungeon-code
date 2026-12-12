@@ -52,6 +52,11 @@ pub fn stop(paths: &WorkspacePaths) -> Result<Value> {
     Ok(json!({ "stopped": true, "pid": s.pid }))
 }
 
+/// Stops this process's std handles from leaking into children (see `platform`).
+pub fn detach_std() {
+    platform::stop_std_inheritance();
+}
+
 pub struct StartArgs<'a> {
     pub build: bool,
     pub workspace: Option<&'a str>,

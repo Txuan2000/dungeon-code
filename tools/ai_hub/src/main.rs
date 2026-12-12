@@ -1,3 +1,6 @@
+mod autopilot;
+mod codemode;
+mod llm;
 mod config;
 mod db;
 mod embedder;
@@ -56,6 +59,20 @@ enum Commands {
     },
     /// Sync canonical .ai/skills and instructions to Antigravity, Claude, Codex, and GitHub Copilot
     SyncSkills,
+    /// Complete ROADMAP.md unattended with small local models (plan -> review -> code -> test -> fix -> commit+push, then a PR)
+    Autopilot {
+        #[command(subcommand)]
+        action: AutopilotCmd,
+    },
+    /// Code mode: apply one ```dng block of repo.*/edit.* calls (file path, or - for stdin)
+    Codemode {
+        file: PathBuf,
+        /// Only run repo.* reads; ignore edit.* calls
+        #[arg(long)]
+        read_only: bool,
+        #[arg(long, default_value_t = 20000)]
+        read_budget: usize,
+    },
     /// Log or inspect cross-agent session handoffs
     Session {
         #[command(subcommand)]
@@ -218,6 +235,56 @@ enum SessionCmd {
         #[arg(long, default_value_t = 10)]
         limit: usize,
     },
+}
+
+#[derive(clap::Args, Clone)]
+struct AutopilotArgs {
+    /// Only this task id (e.g. T03)
+    #[arg(long)]
+    task: Option<String>,
+    /// Stop after this many tasks
+    #[arg(long)]
+    max_tasks: Option<usize>,
+    /// Try blocked tasks again
+    #[arg(long)]
+    retry_blocked: bool,
+    #[arg(long)]
+    no_push: bool,
+    #[arg(long)]
+    no_pr: bool,
+}
+
+impl AutopilotArgs {
+    fn options(&self) -> autopilot::RunOptions {
+        autopilot::RunOptions { only: self.task.clone(), max_tasks: self.max_tasks, retry_blocked: self.retry_blocked, no_push: self.no_push, no_pr: self.no_pr }
+    }
+    fn passthrough(&self) -> Vec<String> {
+        let mut v = Vec::new();
+        if let Some(t) = &self.task {
+            v.extend(["--task".to_string(), t.clone()]);
+        }
+        if let Some(m) = self.max_tasks {
+            v.extend(["--max-tasks".to_string(), m.to_string()]);
+        }
+        for (on, flag) in [(self.retry_blocked, "--retry-blocked"), (self.no_push, "--no-push"), (self.no_pr, "--no-pr")] {
+            if on {
+                v.push(flag.to_string());
+            }
+        }
+        v
+    }
+}
+
+#[derive(Subcommand)]
+enum AutopilotCmd {
+    /// Run in the foreground until every task is done or blocked
+    Run(AutopilotArgs),
+    /// Run in the background (log: .dng/autopilot/run.log) and return at once
+    Start(AutopilotArgs),
+    /// Progress, current task, last log lines
+    Status,
+    /// Stop a background run (the current task is retried next time)
+    Stop,
 }
 
 #[derive(Subcommand)]
@@ -565,6 +632,29 @@ async fn main() -> Result<()> {
                 println!("{}", serde_json::to_string_pretty(&json!({ "reset_tasks": count }))?);
             }
         },
+        Commands::Autopilot { action } => match action {
+            AutopilotCmd::Run(a) => autopilot::run(&paths, &a.options())?,
+            AutopilotCmd::Start(a) => {
+                let pid = autopilot::start(&paths, &a.passthrough())?;
+                println!("autopilot started (pid {pid}); progress: dng-ai-hub autopilot status");
+            }
+            AutopilotCmd::Status => print!("{}", autopilot::status(&paths)?),
+            AutopilotCmd::Stop => println!("{}", if autopilot::stop(&paths)? { "stopped" } else { "not running" }),
+        },
+        Commands::Codemode { file, read_only, read_budget } => {
+            let text = if file.as_os_str() == "-" {
+                let mut s = String::new();
+                std::io::Read::read_to_string(&mut std::io::stdin(), &mut s)?;
+                s
+            } else {
+                std::fs::read_to_string(&file)?
+            };
+            let o = codemode::run(&paths, &text, !read_only, read_budget);
+            print!("{}{}", o.reads, codemode::report(&o));
+            if !o.ok {
+                std::process::exit(1);
+            }
+        }
         Commands::Mcp => {
             mcp::run_stdio_mcp(state)?;
         }

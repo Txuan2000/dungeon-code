@@ -1,0 +1,29 @@
+{
+  "roadmap": "ROADMAP.md",
+  "base": "",
+  "branch": "autopilot/roadmap",
+  "checks": [
+    "cargo check --workspace --all-targets",
+    "cargo test -p dng-app --lib"
+  ],
+  "coder": {
+    "server": "http://127.0.0.1:8080",
+    "ctx": 16384,
+    "max_tokens": 4096,
+    "temperature": 0.3
+  },
+  "reviewer": {
+    "server": "http://127.0.0.1:8080",
+    "ctx": 16384,
+    "max_tokens": 1024,
+    "temperature": 0.2
+  },
+  "max_plan_rounds": 2,
+  "max_fix_rounds": 6,
+  "start_server": "agent serve",
+  "env": {
+    "GPUI_FXC_PATH": ".dng/tools/fxc/fxc.exe"
+  },
+  "escalate": null,
+  "lesson_threshold": 2
+}
