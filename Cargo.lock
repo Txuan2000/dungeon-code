@@ -2172,6 +2172,7 @@ dependencies = [
  "chrono",
  "dng-config",
  "dng-search",
+ "embed-resource",
  "futures",
  "gpui-component",
  "gpui-kit",

@@ -7,6 +7,9 @@ description = "dng-code desktop app: GPUI (Zed) + gpui-kit UI, Liquid Glass styl
 # gpui-pre needs str::trim_prefix (stable since 1.100).
 rust-version = "1.100"
 
+[build-dependencies]
+embed-resource = "3"
+
 [lib]
 path = "src/lib.rs"
 
