@@ -348,34 +348,6 @@ impl Workspace {
                 .text_color(glass.text)
                 .child(div().text_2xl().font_weight(FontWeight::LIGHT).child("Settings"))
                 .child(div().text_xs().text_color(glass.muted).child(format!("Lưu tại {}", self.root.join("settings.jsonc").display())))
-                .child(section("Trình soạn thảo"))
-                .child(row(
-                    "Word Wrap",
-                    "editor.wordWrap",
-                    "Tự động xuống dòng khi văn bản vượt quá chiều rộng cửa sổ.",
-                    switch("word-wrap", s.word_wrap(), |this| {
-                        this.settings.set_word_wrap(!this.settings.word_wrap());
-                        let _ = this.settings.save();
-                    }, cx),
-                ))
-                .child(row(
-                    "Xóa khoảng trắng cuối dòng khi lưu",
-                    "editor.trimTrailingWhitespace",
-                    "Tự động loại bỏ khoảng trắng thừa ở cuối dòng khi lưu file.",
-                    switch("trim-whitespace", s.trim_trailing_whitespace(), |this| {
-                        this.settings.set_trim_trailing_whitespace(!this.settings.trim_trailing_whitespace());
-                        let _ = this.settings.save();
-                    }, cx),
-                ))
-                .child(row(
-                    "Thêm dòng trống cuối file khi lưu",
-                    "editor.insertFinalNewline",
-                    "Đảm bảo file luôn kết thúc bằng một dòng trống khi lưu.",
-                    switch("final-newline", s.insert_final_newline(), |this| {
-                        this.settings.set_insert_final_newline(!this.settings.insert_final_newline());
-                        let _ = this.settings.save();
-                    }, cx),
-                ))
                 .child(section("WORKBENCH"))
                 .child(row(
                     "Color Theme",
@@ -414,7 +386,25 @@ impl Workspace {
                 .child(row("Word Wrap", "editor.wordWrap", "Tự xuống dòng khi dòng dài hơn khung editor.", switch("set-wrap", s.word_wrap(), |w| {
                     let v = !w.settings.word_wrap();
                     w.settings.set_word_wrap(v)
-                }, cx))),
+                }, cx)))
+                .child(row(
+                    "Xóa khoảng trắng cuối dòng khi lưu",
+                    "files.trimTrailingWhitespace",
+                    "Tự động loại bỏ khoảng trắng thừa ở cuối dòng khi lưu file.",
+                    switch("trim-whitespace", s.trim_trailing_whitespace(), |w| {
+                        let v = !w.settings.trim_trailing_whitespace();
+                        w.settings.set_trim_trailing_whitespace(v);
+                    }, cx),
+                ))
+                .child(row(
+                    "Thêm dòng trống cuối file khi lưu",
+                    "files.insertFinalNewline",
+                    "Đảm bảo file luôn kết thúc bằng một dòng trống khi lưu.",
+                    switch("final-newline", s.insert_final_newline(), |w| {
+                        let v = !w.settings.insert_final_newline();
+                        w.settings.set_insert_final_newline(v);
+                    }, cx),
+                )),
         )
     }
 }
