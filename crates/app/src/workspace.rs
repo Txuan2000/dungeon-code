@@ -502,9 +502,19 @@ impl Workspace {
     }
 
     /// Write tab `(g, i)` to `path`; returns success.
-    fn write_tab(&mut self, g: usize, i: usize, path: PathBuf, cx: &mut Context<Self>) -> bool {
+    fn write_tab(&mut self, g: usize, i: usize, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(tab) = self.groups.get_mut(g).and_then(|g| g.tabs.get_mut(i)) else { return false };
-        let value = tab.editor.read(cx).value();
+        let mut value = tab.editor.read(cx).value();
+        let settings = &self.settings;
+        let prepared = dng_app::save_hooks::prepare_for_save(
+            &value,
+            settings.trim_trailing_whitespace(),
+            settings.insert_final_newline(),
+        );
+        if prepared != value {
+            value = prepared.into();
+            tab.editor.update(cx, |e, cx| e.set_value(value.clone(), window, cx));
+        }
         match std::fs::write(&path, value.as_bytes()) {
             Ok(()) => {
                 if tab.path.as_deref() != Some(path.as_path()) {
@@ -538,7 +548,7 @@ impl Workspace {
         let Some(tab) = self.groups.get(g).and_then(|g| g.tabs.get(i)) else { return };
         if let (Some(path), false) = (&tab.path, force_prompt) {
             let path = path.clone();
-            if self.write_tab(g, i, path, cx) && then_close {
+            if self.write_tab(g, i, path, window, cx) && then_close {
                 self.remove_tab(g, i, cx);
             }
             return;
@@ -549,10 +559,10 @@ impl Workspace {
         let rx = cx.prompt_for_new_path(&dir, Some(&name));
         cx.spawn_in(window, async move |this, cx| {
             if let Ok(Ok(Some(path))) = rx.await {
-                this.update(cx, |this, cx| {
+                this.update_in(cx, |this, window, cx| {
                     // The tab may have moved while the dialog was open: find it by editor.
                     let Some((g, i)) = this.find_tab(&editor) else { return };
-                    if this.write_tab(g, i, path, cx) && then_close {
+                    if this.write_tab(g, i, path, window, cx) && then_close {
                         this.remove_tab(g, i, cx);
                     }
                 })
@@ -574,7 +584,7 @@ impl Workspace {
         }
     }
 
-    fn save_all(&mut self, _: &SaveAll, _: &mut Window, cx: &mut Context<Self>) {
+    fn save_all(&mut self, _: &SaveAll, window: &mut Window, cx: &mut Context<Self>) {
         let dirty: Vec<(usize, usize, PathBuf)> = self
             .groups
             .iter()
@@ -584,7 +594,7 @@ impl Workspace {
             })
             .collect();
         for (g, i, p) in dirty {
-            self.write_tab(g, i, p, cx);
+            self.write_tab(g, i, p, window, cx);
         }
     }
 

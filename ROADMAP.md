@@ -63,8 +63,8 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   KHÔNG tạo `mod tests` thứ hai.
 - **Kiểm tra**: `cargo test -p dng-app --lib settings`
 - **Yêu cầu bắt buộc**:
-  - [ ] Hai setting đọc/ghi được, mặc định false.
-  - [ ] Lưu file áp dụng dọn văn bản khi bật; tắt thì file giữ nguyên.
+  - [x] Hai setting đọc/ghi được, mặc định false.
+  - [x] Lưu file áp dụng dọn văn bản khi bật; tắt thì file giữ nguyên.
 
 #### T05: Công tắc trong trang Settings
 - **Phạm vi**: `crates/app/src/panels.rs`

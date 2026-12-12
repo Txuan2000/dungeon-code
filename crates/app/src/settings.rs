@@ -132,6 +132,32 @@ impl AppSettings {
         let _ = self.save();
     }
 
+    pub fn trim_trailing_whitespace(&self) -> bool {
+        self.settings
+            .get("files.trimTrailingWhitespace")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+    }
+
+    pub fn set_trim_trailing_whitespace(&mut self, value: bool) {
+        self.settings
+            .set("files.trimTrailingWhitespace".to_string(), SettingsValue::Bool(value));
+        let _ = self.save();
+    }
+
+    pub fn insert_final_newline(&self) -> bool {
+        self.settings
+            .get("files.insertFinalNewline")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+    }
+
+    pub fn set_insert_final_newline(&mut self, value: bool) {
+        self.settings
+            .set("files.insertFinalNewline".to_string(), SettingsValue::Bool(value));
+        let _ = self.save();
+    }
+
     /// Lưu settings vào file JSON.
     pub fn save(&self) -> std::io::Result<()> {
         let json = serde_json::to_string_pretty(&self.settings.to_json())
@@ -168,11 +194,15 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let mut s = AppSettings::new(&dir);
+        s.set_trim_trailing_whitespace(true);
+        s.set_insert_final_newline(true);
         s.set_theme("light");
         s.set_font_size(16.0);
         s.set_word_wrap(true);
         s.set_tab_size(2);
         let loaded = AppSettings::new(&dir);
+        assert!(loaded.trim_trailing_whitespace());
+        assert!(loaded.insert_final_newline());
         assert_eq!(loaded.theme(), "light");
         assert_eq!(loaded.font_size(), 16.0);
         assert!(loaded.word_wrap());
