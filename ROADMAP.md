@@ -29,8 +29,8 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
 - **Phạm vi**: `crates/app/src/workspace.rs`, `crates/app/src/quick_open.rs`, `crates/app/src/palette.rs`
 - **Việc cần làm**: Thêm action `GotoLine` vào macro `actions!` trong `workspace.rs` và `KeyBinding::new("ctrl-g", GotoLine, None)`.
   Handler mở hộp nhập bằng `self.prompt_name("Đi tới dòng", "", ..)` (hàm có sẵn); trong callback dùng
-  `dng_app::goto::parse_goto(&text, số_dòng)` rồi `tab.editor.update(cx, |e, cx| e.set_cursor_position(Position::new(line-1, col-1), window, cx))`
-  như hàm `open_at` đang làm. Số dòng lấy từ nội dung editor (`e.value()` đếm `lines()`). Thêm
+  `dng_app::goto::parse_goto(&text, số_dòng)` (callback có dạng `|this, text, window, cx|`; `None` thì `return`), rồi làm y như `open_at`:
+  `if let Some(tab) = this.active_tab() { let pos = Position::new((line - 1) as u32, (col - 1) as u32); tab.editor.clone().update(cx, |e, cx| e.set_cursor_position(pos, window, cx)); }`. Số dòng lấy từ nội dung editor (`e.value()` đếm `lines()`). Thêm
   `("goto_line", "Go to Line...", "Ctrl+G")` vào `COMMANDS` trong `quick_open.rs` và nhánh `"goto_line"` trong
   `run_command` của `palette.rs`. Đăng ký handler giống các action khác (`.on_action(cx.listener(...))`).
 - **Kiểm tra**: `cargo check -p dng-app`
@@ -55,7 +55,10 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   mặc định false) và `insert_final_newline()` (key `files.insertFinalNewline`, mặc định false), viết theo mẫu
   `word_wrap()`; thêm setter tương ứng theo mẫu `set_word_wrap`. Trong `write_tab` của `workspace.rs`, trước khi ghi
   file, gọi `dng_app::save_hooks::prepare_for_save(...)` với hai setting; nếu văn bản thay đổi thì cập nhật lại editor
-  (`set_value`) để nội dung hiển thị khớp file. Thêm test round-trip setting trong `settings.rs`.
+  (`set_value`) để nội dung hiển thị khớp file. `write_tab` hiện KHÔNG có `window` (không tồn tại `cx.window()` hay
+  `cx.window_handle()`): thêm tham số `window: &mut Window` trước `cx` và sửa đủ 3 chỗ gọi — trong `save_tab` truyền
+  `window`; trong `cx.spawn_in` của `save_tab` đổi `this.update(cx, |this, cx|` thành `this.update_in(cx, |this, window, cx|`;
+  trong `save_all` đổi `_: &mut Window` thành `window: &mut Window` rồi truyền `window`. Thêm test round-trip setting trong `settings.rs`.
 - **Kiểm tra**: `cargo test -p dng-app --lib settings`
 - **Yêu cầu bắt buộc**:
   - [ ] Hai setting đọc/ghi được, mặc định false.
