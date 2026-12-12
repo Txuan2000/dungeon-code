@@ -7,6 +7,8 @@ use serde_json::{Value, json};
 use crate::config::WorkspacePaths;
 use crate::db::{HubDb, KnowledgeInput};
 use crate::embedder::LocalEmbedder;
+use crate::gui;
+use crate::plan;
 use crate::tools;
 
 #[derive(Clone)]
@@ -303,8 +305,125 @@ pub fn execute_tool(state: &HubState, name: &str, args: Value) -> Result<Value> 
             let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(10) as usize;
             Ok(serde_json::to_value(state.db.session_recent(limit)?)?)
         }
+        "dng_plan_status" => {
+            let plan_rel = args
+                .get("plan")
+                .and_then(|v| v.as_str())
+                .unwrap_or(plan::DEFAULT_PLAN_PATH);
+            Ok(serde_json::to_value(plan::plan_status(&state.paths, plan_rel)?)?)
+        }
+        "dng_plan_next" => {
+            let plan_rel = args
+                .get("plan")
+                .and_then(|v| v.as_str())
+                .unwrap_or(plan::DEFAULT_PLAN_PATH);
+            let task_id = args.get("id").and_then(|v| v.as_str());
+            let peek = args.get("peek").and_then(|v| v.as_bool()).unwrap_or(false);
+            let task = plan::get_next_or_specific_task(&state.paths, plan_rel, task_id, !peek)?;
+            let recent_sessions = state.db.session_recent(3).unwrap_or_default();
+            Ok(json!({
+                "plan": plan_rel,
+                "task": task,
+                "recent_sessions": recent_sessions,
+            }))
+        }
+        "dng_plan_verify" => {
+            let task_id = args.get("id").and_then(|v| v.as_str());
+            let allow_warnings = args
+                .get("allow_warnings")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            Ok(serde_json::to_value(plan::verify_task_checks(
+                &state.paths,
+                task_id,
+                allow_warnings,
+            )?)?)
+        }
+        "dng_plan_complete" => {
+            let task_id = str_arg(&args, "id")?;
+            let plan_rel = args
+                .get("plan")
+                .and_then(|v| v.as_str())
+                .unwrap_or(plan::DEFAULT_PLAN_PATH);
+            let skip_verify = args
+                .get("skip_verify")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let allow_warnings = args
+                .get("allow_warnings")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let agent = args
+                .get("agent")
+                .and_then(|v| v.as_str())
+                .unwrap_or("copilot");
+            let summary = args.get("summary").and_then(|v| v.as_str());
+            let files: Vec<String> = args
+                .get("files")
+                .and_then(|v| v.as_array())
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+                .unwrap_or_default();
+            let report =
+                plan::complete_task(&state.paths, plan_rel, task_id, skip_verify, allow_warnings)?;
+            if report.marked_done {
+                let msg = summary
+                    .map(str::to_string)
+                    .unwrap_or_else(|| format!("Completed UI task {}", report.id));
+                let _ = state.db.session_log(agent, &msg, &files);
+            }
+            Ok(serde_json::to_value(report)?)
+        }
+        "dng_plan_fail" => {
+            let task_id = str_arg(&args, "id")?;
+            let reason = str_arg(&args, "reason")?;
+            let plan_rel = args
+                .get("plan")
+                .and_then(|v| v.as_str())
+                .unwrap_or(plan::DEFAULT_PLAN_PATH);
+            plan::fail_task(&state.paths, plan_rel, task_id, reason)?;
+            let _ = state
+                .db
+                .session_log("copilot", &format!("Failed {task_id}: {reason}"), &[]);
+            Ok(json!({ "id": task_id, "status": "failed" }))
+        }
+        "dng_gui_start" => gui::start(
+            &state.paths,
+            gui::StartArgs {
+                build: args.get("build").and_then(|v| v.as_bool()).unwrap_or(true),
+                workspace: args.get("workspace").and_then(|v| v.as_str()),
+                open: args.get("open").and_then(|v| v.as_str()),
+                script: args.get("script").and_then(|v| v.as_str()),
+                wait_ms: args.get("wait_ms").and_then(|v| v.as_u64()).unwrap_or(2500),
+            },
+        ),
+        "dng_gui_input" => {
+            let actions: Vec<gui::Action> = serde_json::from_value(args.get("actions").cloned().unwrap_or_else(|| json!([])))?;
+            gui::input(&state.paths, actions)
+        }
+        "dng_gui_shot" => gui::shot(
+            &state.paths,
+            args.get("name").and_then(|v| v.as_str()),
+            args.get("scale").and_then(|v| v.as_f64()).unwrap_or(0.5) as f32,
+            gui_region(&args),
+        ),
+        "dng_gui_assert" => gui::assert_baseline(
+            &state.paths,
+            str_arg(&args, "name")?,
+            args.get("update").and_then(|v| v.as_bool()).unwrap_or(false),
+            args.get("threshold_percent").and_then(|v| v.as_f64()).unwrap_or(0.5),
+            args.get("scale").and_then(|v| v.as_f64()).unwrap_or(0.5) as f32,
+            gui_region(&args),
+        ),
+        "dng_gui_dialogs" => gui::dialogs(&state.paths, args.get("close").and_then(|v| v.as_bool()).unwrap_or(false)),
+        "dng_gui_stop" => gui::stop(&state.paths),
         _ => anyhow::bail!("unknown tool '{name}'"),
     }
+}
+
+fn gui_region(args: &Value) -> Option<[u32; 4]> {
+    let r = args.get("region")?.as_array()?;
+    let v: Vec<u32> = r.iter().filter_map(|x| x.as_u64().map(|n| n as u32)).collect();
+    (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
 }
 
 fn str_arg<'a>(args: &'a Value, key: &str) -> Result<&'a str> {
@@ -315,6 +434,66 @@ fn str_arg<'a>(args: &'a Value, key: &str) -> Result<&'a str> {
 
 pub fn mcp_tool_definitions() -> Value {
     json!([
+        {
+            "name": "dng_gui_start",
+            "description": "Build (cargo build -p dng-app) and launch the dng-code app OFF-SCREEN and unfocused: never touches the user's mouse/keyboard. Optional scratch `workspace` folder (relative, created), `open` file, and DNG_SCRIPT `script` (e.g. \"terminal;term:ls;settings;files;commands;extensions;split;light;search:foo\").",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "build": { "type": "boolean", "default": true },
+                    "workspace": { "type": "string" },
+                    "open": { "type": "string" },
+                    "script": { "type": "string" },
+                    "wait_ms": { "type": "integer", "default": 2500 }
+                }
+            }
+        },
+        {
+            "name": "dng_gui_input",
+            "description": "Post input to the off-screen app window (no real cursor/keyboard use). Coordinates are in the pixel space of the last dng_gui_shot. Actions: {click:[x,y]}, {double_click:[x,y]}, {rclick:[x,y]}, {move:[x,y]}, {drag:[x1,y1,x2,y2]}, {scroll:[x,y,lines]}, {type:\"text (Unicode ok)\"}, {key:\"enter|escape|tab|backspace|delete|up|down|left|right|home|end|pageup|pagedown|space|f1..f9\"}, {wait:ms}. Ctrl/Alt shortcuts cannot be posted: use menus or the command palette.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["actions"],
+                "properties": { "actions": { "type": "array", "items": { "type": "object" } } }
+            }
+        },
+        {
+            "name": "dng_gui_shot",
+            "description": "Screenshot the app window to .dng/gui/shots/<name>.png (default scale 0.5 to save tokens; region [x,y,w,h] in full-size pixels crops). Returns the path to view.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "name": { "type": "string" },
+                    "scale": { "type": "number", "default": 0.5 },
+                    "region": { "type": "array", "items": { "type": "integer" } }
+                }
+            }
+        },
+        {
+            "name": "dng_gui_assert",
+            "description": "Token-free visual check: compare a screenshot with baseline .dng/gui/baselines/<name>.png and return pass/fail + diff_percent (writes the baseline on first run or with update=true; on failure writes .diff.png/.actual.png to inspect).",
+            "inputSchema": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                    "name": { "type": "string" },
+                    "update": { "type": "boolean", "default": false },
+                    "threshold_percent": { "type": "number", "default": 0.5 },
+                    "scale": { "type": "number", "default": 0.5 },
+                    "region": { "type": "array", "items": { "type": "integer" } }
+                }
+            }
+        },
+        {
+            "name": "dng_gui_dialogs",
+            "description": "List native OS dialogs opened by the app (file pickers, message boxes); with close=true move them off-screen and cancel them so they don't disturb the user.",
+            "inputSchema": { "type": "object", "properties": { "close": { "type": "boolean", "default": false } } }
+        },
+        {
+            "name": "dng_gui_stop",
+            "description": "Stop the app instance started by dng_gui_start (only that process).",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
         {
             "name": "dng_tree",
             "description": "Compact workspace directory tree respecting .gitignore (low token usage).",
@@ -499,6 +678,69 @@ pub fn mcp_tool_definitions() -> Value {
                 "type": "object",
                 "properties": {
                     "limit": { "type": "integer", "default": 10 }
+                }
+            }
+        },
+        {
+            "name": "dng_plan_status",
+            "description": "Inspect progress and task statuses of PLAN_UI_REWORK.md (or another step plan).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "plan": { "type": "string", "default": "PLAN_UI_REWORK.md" }
+                }
+            }
+        },
+        {
+            "name": "dng_plan_next",
+            "description": "Fetch ONLY the next unfinished step (or a specific task ID) with scope, requirements, and recent session handoffs. Automatically marks it in_progress unless peek=true.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "plan": { "type": "string", "default": "PLAN_UI_REWORK.md" },
+                    "id": { "type": "string" },
+                    "peek": { "type": "boolean", "default": false }
+                }
+            }
+        },
+        {
+            "name": "dng_plan_verify",
+            "description": "Run cargo check and cargo test verification gate for a plan task and report compact errors/warnings.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string" },
+                    "allow_warnings": { "type": "boolean", "default": false }
+                }
+            }
+        },
+        {
+            "name": "dng_plan_complete",
+            "description": "Run build/test verification gate, tick all [x] checkboxes in PLAN_UI_REWORK.md, mark task done, and record session handoff log.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id"],
+                "properties": {
+                    "id": { "type": "string" },
+                    "plan": { "type": "string", "default": "PLAN_UI_REWORK.md" },
+                    "summary": { "type": "string" },
+                    "files": { "type": "array", "items": { "type": "string" } },
+                    "skip_verify": { "type": "boolean", "default": false },
+                    "allow_warnings": { "type": "boolean", "default": false },
+                    "agent": { "type": "string", "default": "copilot" }
+                }
+            }
+        },
+        {
+            "name": "dng_plan_fail",
+            "description": "Mark a plan task as failed with a blocker reason and log it to session history.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id", "reason"],
+                "properties": {
+                    "id": { "type": "string" },
+                    "reason": { "type": "string" },
+                    "plan": { "type": "string", "default": "PLAN_UI_REWORK.md" }
                 }
             }
         }

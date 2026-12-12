@@ -1,7 +1,9 @@
 mod config;
 mod db;
 mod embedder;
+mod gui;
 mod mcp;
+mod plan;
 mod server;
 mod skills;
 mod tools;
@@ -58,6 +60,11 @@ enum Commands {
     Session {
         #[command(subcommand)]
         action: SessionCmd,
+    },
+    /// Read, verify, and advance step-by-step plans (e.g. PLAN_UI_REWORK.md)
+    Plan {
+        #[command(subcommand)]
+        action: PlanCmd,
     },
     /// Run MCP JSON-RPC 2.0 server over stdio
     Mcp,
@@ -210,6 +217,62 @@ enum SessionCmd {
     Recent {
         #[arg(long, default_value_t = 10)]
         limit: usize,
+    },
+}
+
+#[derive(Subcommand)]
+enum PlanCmd {
+    /// Show plan progress and list tasks
+    Status {
+        #[arg(long, default_value = plan::DEFAULT_PLAN_PATH)]
+        plan: String,
+    },
+    /// Get the next pending task (or a specific task ID) and mark it in_progress
+    Next {
+        #[arg(long, default_value = plan::DEFAULT_PLAN_PATH)]
+        plan: String,
+        #[arg(long)]
+        id: Option<String>,
+        #[arg(long)]
+        peek: bool,
+    },
+    /// Run cargo check/test verification gate
+    Verify {
+        #[arg(long)]
+        id: Option<String>,
+        #[arg(long)]
+        allow_warnings: bool,
+    },
+    /// Verify build/tests and mark a task done in the plan markdown + state file
+    Complete {
+        id: String,
+        #[arg(long, default_value = plan::DEFAULT_PLAN_PATH)]
+        plan: String,
+        #[arg(long)]
+        summary: Option<String>,
+        #[arg(long = "file")]
+        files: Vec<String>,
+        #[arg(long)]
+        skip_verify: bool,
+        #[arg(long)]
+        allow_warnings: bool,
+        #[arg(long, default_value = "copilot")]
+        agent: String,
+    },
+    /// Record a task failure/blocker reason
+    Fail {
+        id: String,
+        #[arg(long, default_value = plan::DEFAULT_PLAN_PATH)]
+        plan: String,
+        #[arg(long)]
+        reason: String,
+    },
+    /// Reset a specific task or all tasks back to pending
+    Reset {
+        #[arg(long, default_value = plan::DEFAULT_PLAN_PATH)]
+        plan: String,
+        #[arg(long)]
+        id: Option<String>,
     },
 }
 
@@ -441,6 +504,65 @@ async fn main() -> Result<()> {
             SessionCmd::Recent { limit } => {
                 let rows = db.session_recent(limit)?;
                 println!("{}", serde_json::to_string_pretty(&rows)?);
+            }
+        },
+        Commands::Plan { action } => match action {
+            PlanCmd::Status { plan } => {
+                let summary = plan::plan_status(&paths, &plan)?;
+                println!("{}", serde_json::to_string_pretty(&summary)?);
+            }
+            PlanCmd::Next { plan, id, peek } => {
+                let task = plan::get_next_or_specific_task(
+                    &paths,
+                    &plan,
+                    id.as_deref(),
+                    !peek,
+                )?;
+                let recent_sessions = db.session_recent(3).unwrap_or_default();
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&json!({
+                        "plan": plan,
+                        "task": task,
+                        "recent_sessions": recent_sessions,
+                    }))?
+                );
+            }
+            PlanCmd::Verify { id, allow_warnings } => {
+                let report = plan::verify_task_checks(&paths, id.as_deref(), allow_warnings)?;
+                println!("{}", serde_json::to_string_pretty(&report)?);
+                if !report.passed {
+                    std::process::exit(1);
+                }
+            }
+            PlanCmd::Complete {
+                id,
+                plan,
+                summary,
+                files,
+                skip_verify,
+                allow_warnings,
+                agent,
+            } => {
+                let report =
+                    plan::complete_task(&paths, &plan, &id, skip_verify, allow_warnings)?;
+                if report.marked_done {
+                    let msg = summary.unwrap_or_else(|| format!("Completed UI task {}", report.id));
+                    let _ = db.session_log(&agent, &msg, &files);
+                }
+                println!("{}", serde_json::to_string_pretty(&report)?);
+                if !report.marked_done {
+                    std::process::exit(1);
+                }
+            }
+            PlanCmd::Fail { id, plan, reason } => {
+                plan::fail_task(&paths, &plan, &id, &reason)?;
+                let _ = db.session_log("copilot", &format!("Failed {id}: {reason}"), &[]);
+                println!("{}", serde_json::to_string_pretty(&json!({ "id": id, "status": "failed" }))?);
+            }
+            PlanCmd::Reset { plan, id } => {
+                let count = plan::reset_tasks(&paths, &plan, id.as_deref())?;
+                println!("{}", serde_json::to_string_pretty(&json!({ "reset_tasks": count }))?);
             }
         },
         Commands::Mcp => {
