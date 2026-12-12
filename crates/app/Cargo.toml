@@ -1,100 +1,32 @@
 [package]
 name = "dng-app"
-version = "0.1.0"
-edition = "2024"
-license = "Apache-2.0"
-description = "Main application binary: workbench, editor, terminal, webviews, platform glue"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "dng-code desktop app: GPUI (Zed) + gpui-kit UI, Liquid Glass style"
+# gpui-pre needs str::trim_prefix (stable since 1.100).
+rust-version = "1.100"
+
+[lib]
+path = "src/lib.rs"
 
 [[bin]]
 name = "dng-code"
 path = "src/main.rs"
+test = false
+
 
 [dependencies]
-# Workspace dependencies
+gpui-kit = "0.13"
 anyhow = { workspace = true }
-thiserror = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-serde_bytes = { workspace = true }
-tokio = { workspace = true }
-futures = { workspace = true }
-async-trait = { workspace = true }
-futures-channel = { workspace = true }
-async-channel = { workspace = true }
-async-lock = { workspace = true }
-lsp-types = { workspace = true }
-tree-sitter = { workspace = true }
-wasmtime = { workspace = true }
-onig = { workspace = true }
-notify = { workspace = true }
-ignore = { workspace = true }
-glob = { workspace = true }
-walkdir = { workspace = true }
-sqlx = { workspace = true }
-rusqlite = { workspace = true }
-redb = { workspace = true }
-blake3 = { workspace = true }
-sha2 = { workspace = true }
-ring = { workspace = true }
-argon2 = { workspace = true }
-reqwest = { workspace = true }
-hyper = { workspace = true }
-http = { workspace = true }
-http-body = { workspace = true }
-bytes = { workspace = true }
-mime = { workspace = true }
-url = { workspace = true }
-clap = { workspace = true }
-dirs = { workspace = true }
-config = { workspace = true }
-tracing = { workspace = true }
-tracing-subscriber = { workspace = true }
-tracing-appender = { workspace = true }
-tracing-tree = { workspace = true }
-uuid = { workspace = true }
 chrono = { workspace = true }
-time = { workspace = true }
-indexmap = { workspace = true }
-smallvec = { workspace = true }
-parking_lot = { workspace = true }
-crossbeam = { workspace = true }
-dashmap = { workspace = true }
-once_cell = { workspace = true }
-lazy_static = { workspace = true }
-bitflags = { workspace = true }
-enumflags2 = { workspace = true }
-strum = { workspace = true }
-diff = { workspace = true }
-similar = { workspace = true }
-ropey = { workspace = true }
-unicode-segmentation = { workspace = true }
-unicode-normalization = { workspace = true }
-flate2 = { workspace = true }
-zstd = { workspace = true }
-brotli = { workspace = true }
-image = { workspace = true }
-ico = { workspace = true }
-tiktoken-rs = { workspace = true }
-
-# Local crates
+reqwest = { workspace = true }
+tokio = { workspace = true }
 dng-config = { path = "../config" }
-dng-files = { path = "../files" }
 dng-search = { path = "../search" }
-dng-storage = { path = "../storage" }
-dng-textmate = { path = "../textmate" }
-dng-diff = { path = "../diff" }
-dng-terminal = { path = "../terminal" }
-dng-lsp = { path = "../lsp" }
-dng-prompt-cache = { path = "../prompt_cache" }
-dng-code-mode = { path = "../code_mode" }
-dng-extension-api = { path = "../extension_api" }
-dng-syntax = { path = "../syntax" }
-
-# GUI backend: egui
-egui = { workspace = true }
-eframe = { workspace = true }
-
-[dev-dependencies]
-proptest = { workspace = true }
-pretty_assertions = { workspace = true }
-rstest = { workspace = true }
+futures = { workspace = true }
+alacritty_terminal = "0.26"
+# Same crate gpui-kit pulls in; listed only to enable tree-sitter grammars for the code editor.
+gpui-component = { version = "0.13", features = ["tree-sitter-rust", "tree-sitter-toml", "tree-sitter-markdown", "tree-sitter-typescript", "tree-sitter-javascript", "tree-sitter-python", "tree-sitter-yaml", "tree-sitter-bash"] }

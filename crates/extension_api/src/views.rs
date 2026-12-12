@@ -48,6 +48,6 @@ mod tests {
         );
         assert!(!view.id.is_empty());
         assert_eq!(view.name, "Test");
-        assert!(view.render_fn().is_ok());
+        assert!(view.render().is_ok());
     }
 }

@@ -1,1 +1,0 @@
-//! contextkey module (stub)\n//! Placeholder implementation for future M2-M6 work.\n\npub mod contextkey {\n    pub struct Stub;\n    impl Stub {\n        pub fn new() -> Self { Stub }\n    }\n}\n

@@ -69,6 +69,7 @@ pub struct EditResult {
 }
 
 /// A text buffer with undo/redo support.
+#[derive(Clone)]
 pub struct RopeBuffer {
     /// The underlying text storage.
     text: String,

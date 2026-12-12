@@ -1,0 +1,51 @@
+# Extension mẫu cho dng-code. Mỗi extension là một chương trình đọc thông điệp từ dng-code
+# (dngcode.next) và gọi lại editor qua các hàm của SDK (status, info, output, insert, ...).
+import dngcode
+
+fn count_words(text: str) -> int:
+    var n = 0
+    var in_word = false
+    for c in text.chars():
+        if c == ' ' or c == '\n' or c == '\t' or c == '\r':
+            in_word = false
+        elif not in_word:
+            in_word = true
+            n += 1
+    return n
+
+## Cập nhật status bar theo file đang mở (gọi khi mở / lưu / chuyển file).
+fn refresh(e: dngcode.Editor):
+    if e.path == "":
+        dngcode.clear_status("sample.words")
+        return
+    dngcode.status("sample.words", f"{count_words(e.text)} từ", "Số từ (extension mẫu)", "sample.stats")
+
+fn run_command(msg: dngcode.Message):
+    let e = dngcode.editor(msg)
+    let cmd = dngcode.command(msg)
+    if cmd == "sample.stats":
+        let lines = e.text.split("\n").len()
+        dngcode.info(f"{count_words(e.text)} từ, {e.text.chars().len()} ký tự, {lines} dòng")
+        dngcode.output(f"[sample] thống kê {e.path}")
+    elif cmd == "sample.sign":
+        dngcode.insert("-- viết bằng dng-code\n")
+
+fn main():
+    while true:
+        match dngcode.next():
+            None => return
+            Some(msg) =>
+                if msg.method == "initialize":
+                    dngcode.register_command("sample.stats", "Sample: Show Stats")
+                    dngcode.register_command("sample.sign", "Sample: Insert Signature")
+                    dngcode.ok(msg)
+                elif msg.method == "didOpen" or msg.method == "didSave" or msg.method == "didChangeActive":
+                    refresh(dngcode.editor(msg))
+                elif msg.method == "executeCommand":
+                    run_command(msg)
+                    dngcode.ok(msg)
+                elif msg.method == "deactivate":
+                    dngcode.ok(msg)
+                    return
+                else:
+                    dngcode.ok(msg)

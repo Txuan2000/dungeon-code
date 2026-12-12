@@ -1,5 +1,5 @@
 //! update module
-//! Auto-update mechanism for dng-app.
+//! Auto-update mechanism for dng-code.
 //! Checks GitHub releases for updates, downloads, and applies them.
 
 use anyhow::{Context, Result};

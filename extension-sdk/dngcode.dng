@@ -1,0 +1,149 @@
+## SDK cho extension dng-code viết bằng Dungeon.
+## Giao thức: JSON-RPC 2.0 qua stdio, mỗi thông điệp một dòng.
+## dng-code gửi: initialize, executeCommand, deactivate (request, cần trả lời) và
+## didOpen / didSave / didChangeActive (notification). Mọi thông điệp đều kèm sẵn ngữ cảnh,
+## nên extension không phải hỏi ngược lại dng-code.
+import std.io
+import std.json
+
+## Một thông điệp từ dng-code. `id` là `Null` với notification.
+struct Message:
+    method: str
+    id: json.Value
+    params: json.Value
+
+## Ngữ cảnh editor đang mở (rỗng khi không có file nào).
+struct Editor:
+    path: str
+    language: str
+    text: str
+
+fn send(v: json.Value):
+    io.write(json.to_str(v) + "\n")
+    # shortcut: io.eprint flushes stdout (std.io has no flush yet); dng-code ignores empty stderr lines.
+    io.eprint("")
+
+fn notify(method: str, params: dict[str, json.Value]):
+    var m: dict[str, json.Value] = {}
+    m["jsonrpc"] = json.Value.Str("2.0")
+    m["method"] = json.Value.Str(method)
+    m["params"] = json.Value.Obj(params)
+    send(json.Value.Obj(m))
+
+fn is_null(v: json.Value) -> bool:
+    match v:
+        json.Value.Null => return true
+        _ => return false
+
+## Trả lời request `msg` (bỏ qua nếu là notification).
+fn reply(msg: Message, result: json.Value):
+    if is_null(msg.id):
+        return
+    var m: dict[str, json.Value] = {}
+    m["jsonrpc"] = json.Value.Str("2.0")
+    m["id"] = msg.id
+    m["result"] = result
+    send(json.Value.Obj(m))
+
+fn ok(msg: Message):
+    var empty: dict[str, json.Value] = {}
+    reply(msg, json.Value.Obj(empty))
+
+## Đọc thông điệp kế tiếp; `None` khi dng-code đóng kết nối. Dòng không phải JSON bị bỏ qua.
+fn next() -> Option[Message]:
+    while true:
+        match io.read_line():
+            None => return None
+            Some(line) =>
+                match json.parse(line):
+                    Ok(v) => return Some(Message(method=str_field(v, "method"), id=field(v, "id"), params=field(v, "params")))
+                    Err(_) => continue
+    return None
+
+## Chuỗi `key` trong object `v` ("" nếu thiếu).
+fn str_field(v: json.Value, key: str) -> str:
+    match v:
+        json.Value.Obj(o) =>
+            if o.contains(key):
+                match o[key]:
+                    json.Value.Str(s) => return s
+                    _ => return ""
+        _ => return ""
+    return ""
+
+fn field(v: json.Value, key: str) -> json.Value:
+    match v:
+        json.Value.Obj(o) =>
+            if o.contains(key):
+                return o[key]
+        _ => return json.Value.Null
+    return json.Value.Null
+
+## Editor kèm trong `params.editor` của thông điệp.
+fn editor(msg: Message) -> Editor:
+    let e = field(msg.params, "editor")
+    return Editor(path=str_field(e, "path"), language=str_field(e, "languageId"), text=str_field(e, "text"))
+
+## Lệnh trong `executeCommand`.
+fn command(msg: Message) -> str:
+    return str_field(msg.params, "command")
+
+fn register_command(id: str, title: str):
+    var p: dict[str, json.Value] = {}
+    p["command"] = json.Value.Str(id)
+    p["title"] = json.Value.Str(title)
+    notify("registerCommand", p)
+
+fn message(level: str, text: str):
+    var p: dict[str, json.Value] = {}
+    p["level"] = json.Value.Str(level)
+    p["message"] = json.Value.Str(text)
+    notify("showMessage", p)
+
+fn info(text: str):
+    message("info", text)
+
+fn warn(text: str):
+    message("warning", text)
+
+fn error(text: str):
+    message("error", text)
+
+## Mục trên status bar; `command` rỗng = không bấm được.
+fn status(id: str, text: str, tooltip: str, command: str):
+    var p: dict[str, json.Value] = {}
+    p["id"] = json.Value.Str(id)
+    p["text"] = json.Value.Str(text)
+    p["tooltip"] = json.Value.Str(tooltip)
+    p["command"] = json.Value.Str(command)
+    notify("setStatusBar", p)
+
+fn clear_status(id: str):
+    var p: dict[str, json.Value] = {}
+    p["id"] = json.Value.Str(id)
+    notify("clearStatusBar", p)
+
+## Ghi một dòng vào kênh Output của extension.
+fn output(text: str):
+    var p: dict[str, json.Value] = {}
+    p["text"] = json.Value.Str(text)
+    notify("output", p)
+
+## Chèn `text` tại con trỏ của editor đang mở.
+fn insert(text: str):
+    var p: dict[str, json.Value] = {}
+    p["insert"] = json.Value.Str(text)
+    notify("applyEdit", p)
+
+## Thay toàn bộ nội dung editor đang mở.
+fn replace_document(text: str):
+    var p: dict[str, json.Value] = {}
+    p["replaceDocument"] = json.Value.Str(text)
+    notify("applyEdit", p)
+
+## Mở file (dòng tính từ 1; 0 = không nhảy dòng).
+fn open_file(path: str, line: int):
+    var p: dict[str, json.Value] = {}
+    p["path"] = json.Value.Str(path)
+    p["line"] = json.Value.Num(line.to_float())
+    notify("openFile", p)

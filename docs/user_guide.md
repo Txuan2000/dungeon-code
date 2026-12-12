@@ -20,9 +20,10 @@
 - Layer-based configuration system allows per-workspace and global settings
 
 ## Extensions
-- Extensions are loaded from the `extensions/` directory
-- Each extension can provide commands, views, and keybindings
-- See the Extension Authoring Guide for details
+- Extensions are installed in `~/.dng-code/extensions/` (enabled by default); VS Code extensions in
+  `~/.vscode/extensions/` can be enabled one by one in the Extensions view (Ctrl+Shift+X)
+- `DNG_EXTENSIONS_PATH` points dng-code at extensions under development
+- Write your own in Dungeon: see `extension-sdk/README.md` (SDK, sample, build script)
 
 ## Troubleshooting
 - Check the log file at `~/.dng/logs/app.log` for errors
