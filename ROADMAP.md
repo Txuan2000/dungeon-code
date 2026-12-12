@@ -94,8 +94,8 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   trong `run_command` nhận tiền tố `open_recent:` và gọi `set_root` với đường dẫn đó nếu thư mục còn tồn tại.
 - **Kiểm tra**: `cargo check -p dng-app`
 - **Yêu cầu bắt buộc**:
-  - [ ] Mở thư mục thì nó lên đầu danh sách gần đây.
-  - [ ] Command Palette liệt kê và mở được thư mục gần đây; thư mục đã bị xóa thì bỏ qua, không panic.
+  - [x] Mở thư mục thì nó lên đầu danh sách gần đây.
+  - [x] Command Palette liệt kê và mở được thư mục gần đây; thư mục đã bị xóa thì bỏ qua, không panic.
 
 #### T08: Mở lại thư mục gần nhất khi khởi động
 - **Phạm vi**: `crates/app/src/main.rs`, `crates/app/src/workspace.rs`

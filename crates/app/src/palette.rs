@@ -67,6 +67,11 @@ impl Workspace {
                     let name = self.extensions.iter().find(|e| &e.id == ext).map(|e| e.display_name.clone()).unwrap_or_default();
                     all.push((id.clone(), title.clone(), name));
                 }
+                for path in self.settings.string_list("workbench.recentFolders") {
+                    if let Some(name) = std::path::Path::new(&path).file_name().and_then(|n| n.to_str()) {
+                        all.push((format!("open_recent:{}", path), format!("Open Recent: {}", name), "".to_string()));
+                    }
+                }
                 rank(&query, &all, |c| c.1.clone(), LIMIT).into_iter().map(|(id, label, keys)| Entry::Command(id.clone(), label.clone(), keys.clone())).collect()
             }
             None => Vec::new(),
@@ -108,6 +113,13 @@ impl Workspace {
             "split_right" => Box::new(SplitRight),
             "split_down" => Box::new(SplitDown),
             "close_split" => Box::new(CloseSplit),
+            id if id.starts_with("open_recent:") => {
+                let path = PathBuf::from(id.trim_start_matches("open_recent:"));
+                if path.exists() {
+                    self.set_root(path, window, cx);
+                }
+                return;
+            }
             "check_updates" => Box::new(CheckUpdates),
             "about" => Box::new(About),
             "extensions" => Box::new(ShowExtensions),

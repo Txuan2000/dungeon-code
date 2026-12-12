@@ -439,6 +439,13 @@ impl Workspace {
     }
 
     pub fn set_root(&mut self, root: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let mut recent = self.settings.string_list("workbench.recentFolders");
+        recent.retain(|p| p != &root.to_string_lossy().to_string());
+        recent.insert(0, root.to_string_lossy().to_string());
+        recent.truncate(10);
+        self.settings.set_string_list("workbench.recentFolders", recent);
+        let _ = self.settings.save();
+
         self.root = root;
         self.settings = AppSettings::new(&self.root);
         // The new workspace's settings.jsonc applies right away (without rewriting it).
