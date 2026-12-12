@@ -80,8 +80,8 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   (ngược với `string_list`, theo cách `toggle_in_list` lưu mảng). Test cho cả hai.
 - **Kiểm tra**: `cargo test -p dng-app --lib recent`, `cargo test -p dng-app --lib settings`
 - **Yêu cầu bắt buộc**:
-  - [ ] Không trùng lặp, mới nhất ở đầu, không quá `cap`.
-  - [ ] `set_string_list` rồi `string_list` trả lại đúng danh sách.
+  - [x] Không trùng lặp, mới nhất ở đầu, không quá `cap`.
+  - [x] `set_string_list` rồi `string_list` trả lại đúng danh sách.
 
 #### T07: Ghi nhớ thư mục khi mở và lệnh "Open Recent"
 - **Phạm vi**: `crates/app/src/workspace.rs`, `crates/app/src/palette.rs`

@@ -102,6 +102,11 @@ impl AppSettings {
         }
     }
 
+    /// Đặt danh sách chuỗi cho `key` và lưu lại.
+    pub fn set_string_list(&mut self, key: &str, items: Vec<String>) {
+        self.set_value(key.to_string(), SettingsValue::Array(items.into_iter().map(SettingsValue::String).collect()));
+    }
+
     /// Thêm (`on`) hoặc bỏ `item` khỏi danh sách chuỗi `key`, rồi lưu.
     pub fn toggle_in_list(&mut self, key: &str, item: &str, on: bool) {
         let mut list = self.string_list(key);
