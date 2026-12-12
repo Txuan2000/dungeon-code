@@ -32,7 +32,8 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   `dng_app::goto::parse_goto(&text, số_dòng)` (callback có dạng `|this, text, window, cx|`; `None` thì `return`), rồi làm y như `open_at`:
   `if let Some(tab) = this.active_tab() { let pos = Position::new((line - 1) as u32, (col - 1) as u32); tab.editor.clone().update(cx, |e, cx| e.set_cursor_position(pos, window, cx)); }`. Số dòng lấy từ nội dung editor (`e.value()` đếm `lines()`). Thêm
   `("goto_line", "Go to Line...", "Ctrl+G")` vào `COMMANDS` trong `quick_open.rs` và nhánh `"goto_line"` trong
-  `run_command` của `palette.rs`. Đăng ký handler giống các action khác (`.on_action(cx.listener(...))`).
+  `run_command` của `palette.rs`. Đăng ký handler trong `render` của `workspace.rs`: ngay sau dòng `.on_action(cx.listener(Self::save_all))` thêm
+  `.on_action(cx.listener(Self::goto_line))` (không có `handle_action`; chỉ định nghĩa `fn goto_line` MỘT lần).
 - **Kiểm tra**: `cargo check -p dng-app`
 - **Yêu cầu bắt buộc**:
   - [ ] Ctrl+G và Command Palette đều mở hộp "Đi tới dòng".
@@ -58,7 +59,8 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   (`set_value`) để nội dung hiển thị khớp file. `write_tab` hiện KHÔNG có `window` (không tồn tại `cx.window()` hay
   `cx.window_handle()`): thêm tham số `window: &mut Window` trước `cx` và sửa đủ 3 chỗ gọi — trong `save_tab` truyền
   `window`; trong `cx.spawn_in` của `save_tab` đổi `this.update(cx, |this, cx|` thành `this.update_in(cx, |this, window, cx|`;
-  trong `save_all` đổi `_: &mut Window` thành `window: &mut Window` rồi truyền `window`. Thêm test round-trip setting trong `settings.rs`.
+  trong `save_all` đổi `_: &mut Window` thành `window: &mut Window` rồi truyền `window`. Thêm test round-trip setting vào `mod tests` CÓ SẴN của `settings.rs` (chèn sau dòng `    use super::*;`),
+  KHÔNG tạo `mod tests` thứ hai.
 - **Kiểm tra**: `cargo test -p dng-app --lib settings`
 - **Yêu cầu bắt buộc**:
   - [ ] Hai setting đọc/ghi được, mặc định false.
