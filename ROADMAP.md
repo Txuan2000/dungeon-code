@@ -216,7 +216,7 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   Sửa dữ liệu nếu test phát hiện trùng.
 - **Kiểm tra**: `cargo test -p dng-app --lib quick_open`
 - **Yêu cầu bắt buộc**:
-  - [ ] Test pass, không có id hoặc phím tắt trùng.
+  - [x] Test pass, không có id hoặc phím tắt trùng.
 
 #### T19: Cập nhật hướng dẫn người dùng
 - **Phạm vi**: `docs/user_guide.md`

@@ -120,4 +120,28 @@ mod tests {
         assert_eq!(list_files(&dir), [PathBuf::from("src").join("b.rs")]);
         std::fs::remove_dir_all(&dir).unwrap();
     }
+
+    #[test]
+    fn test_commands_consistency() {
+        let mut ids = std::collections::HashSet::new();
+        let mut shortcuts = std::collections::HashMap::new();
+
+        for &(id, title, shortcut) in COMMANDS {
+            assert!(ids.insert(id), "Duplicate command id: {}", id);
+
+            let is_grouped = title.contains(": ");
+            let starts_upper = title.chars().next().map_or(false, |c| c.is_uppercase());
+            assert!(
+                is_grouped || starts_upper,
+                "Title must be 'Group: Name' or start with uppercase: '{}'",
+                title
+            );
+
+            if !shortcut.is_empty() {
+                if let Some(existing_id) = shortcuts.insert(shortcut, id) {
+                    panic!("Duplicate shortcut '{}' used by '{}' and '{}'", shortcut, existing_id, id);
+                }
+            }
+        }
+    }
 }
