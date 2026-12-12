@@ -94,7 +94,7 @@ pub fn chat(cfg: &ModelConfig, system: &str, user: &str) -> Result<Reply> {
         .into();
     let mut req = agent.post(format!("{}/v1/chat/completions", cfg.server.trim_end_matches('/')));
     if !cfg.api_key_env.is_empty() {
-        let key = std::env::var(&cfg.api_key_env).with_context(|| format!("env {} not set", cfg.api_key_env))?;
+        let key = api_key(&cfg.api_key_env).with_context(|| format!("env {} not set (nor in {})", cfg.api_key_env, agent_env_path().display()))?;
         req = req.header("Authorization", &format!("Bearer {key}"));
     }
     let mut resp = req.send_json(&body).context("model server unreachable")?;
@@ -115,4 +115,31 @@ pub fn chat(cfg: &ModelConfig, system: &str, user: &str) -> Result<Reply> {
         prompt_tokens: v["usage"]["prompt_tokens"].as_u64().unwrap_or(0),
         completion_tokens: v["usage"]["completion_tokens"].as_u64().unwrap_or(0),
     })
+}
+
+/// The local agent's secrets file (`%LOCALAPPDATA%\\agent\\.env`): `NAME=value` lines.
+fn agent_env_path() -> std::path::PathBuf {
+    let base = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from("."));
+    base.join("agent").join(".env")
+}
+
+/// A key from the environment, else from the agent's `.env` (so the gateway key lives in one place).
+fn api_key(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|v| !v.is_empty()).or_else(|| dotenv_value(&std::fs::read_to_string(agent_env_path()).ok()?, name))
+}
+
+fn dotenv_value(text: &str, name: &str) -> Option<String> {
+    text.lines().filter_map(|l| l.trim().split_once('=')).find(|(k, _)| k.trim().trim_start_matches("export ").trim() == name).map(|(_, v)| v.trim().trim_matches('"').trim_matches('\'').to_string()).filter(|v| !v.is_empty())
+}
+
+#[cfg(test)]
+mod dotenv_tests {
+    #[test]
+    fn reads_dotenv_lines() {
+        let t = "# c\nexport A = \"x y\"\nB=\nDNG_GATEWAY_KEY='k1'\n";
+        assert_eq!(super::dotenv_value(t, "A").as_deref(), Some("x y"));
+        assert_eq!(super::dotenv_value(t, "B"), None);
+        assert_eq!(super::dotenv_value(t, "DNG_GATEWAY_KEY").as_deref(), Some("k1"));
+        assert_eq!(super::dotenv_value(t, "NOPE"), None);
+    }
 }
