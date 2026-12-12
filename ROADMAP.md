@@ -226,4 +226,4 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   về egui và đường dẫn không còn đúng (`~/.dng/...`, `dng-app --version`).
 - **Kiểm tra**: `cargo check -p dng-app`
 - **Yêu cầu bắt buộc**:
-  - [ ] Không còn nhắc egui hay đường dẫn sai; phím tắt khớp `COMMANDS`.
+  - [x] Không còn nhắc egui hay đường dẫn sai; phím tắt khớp `COMMANDS`.
