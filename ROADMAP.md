@@ -172,8 +172,8 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   động lại host (đường đi hiện có). Ghi một dòng Output "đã tắt Node host".
 - **Kiểm tra**: `cargo check -p dng-app`
 - **Yêu cầu bắt buộc**:
-  - [ ] Tắt extension JS cuối cùng thì tiến trình node kết thúc.
-  - [ ] Bật lại extension JS thì host chạy lại bình thường.
+  - [x] Tắt extension JS cuối cùng thì tiến trình node kết thúc.
+  - [x] Bật lại extension JS thì host chạy lại bình thường.
 
 #### T15: `workspace.findFiles` trong lớp giả lập API VS Code
 - **Phạm vi**: `crates/app/src/exthost_node.js`, `crates/app/src/exthost.rs`
