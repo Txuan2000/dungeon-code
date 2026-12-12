@@ -1,0 +1,9 @@
+- Copy old_text/anchors exactly from the excerpts WITHOUT the "123: " line-number prefix.
+- `edit.append` adds at the very end of a file, after `mod tests` in Rust. To add a function next to another, use `edit.insert_after` / `insert_before` with a whole line as anchor.
+- A new lib module needs `pub mod name;` in crates/app/src/lib.rs; a new bin-only module needs `mod name;` in crates/app/src/main.rs.
+- Rust 2024: `gen` is a keyword; `std::env::set_var` is unsafe; use `let Some(x) = .. else { return }` instead of unwrap.
+- When the checks fail, fix the FIRST error shown; later errors are often caused by it.
+- Remove unused imports/variables you added; new warnings fail the task. (auto)
+- Copy old_text/anchors character for character from the shown code (without the `N: ` prefix); prefer one or two short whole lines. (auto)
+- An anchor that matches several times is rejected: include a neighbouring unique line (e.g. the fn signature). (auto)
+- error[E0599] (no method): only call methods that appear in the shown code or the project notes; do not guess APIs. (auto)

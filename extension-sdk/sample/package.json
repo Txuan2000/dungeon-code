@@ -1,0 +1,26 @@
+{
+  "name": "sample",
+  "publisher": "your-name",
+  "displayName": "Sample Dungeon Extension",
+  "version": "0.1.0",
+  "description": "Extension mẫu cho dng-code: đếm từ trên status bar, báo thống kê, chèn chữ ký.",
+  "engines": {
+    "dng-code": "^0.1.0"
+  },
+  "dungeon": "src/main.dng",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "sample.stats",
+        "title": "Sample: Show Stats"
+      },
+      {
+        "command": "sample.sign",
+        "title": "Sample: Insert Signature"
+      }
+    ]
+  }
+}

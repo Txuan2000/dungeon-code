@@ -10,7 +10,7 @@ edition = "2024"
 license = "MIT"
 authors = ["dng-code contributors"]
 repository = "https://github.com/dng-code/dng-code"
-description = "A fast, extensible code editor built on egui"
+description = "A fast, extensible code editor built on GPUI"
 
 [workspace.dependencies]
 # Core
@@ -56,9 +56,9 @@ tower = { version = "0.4", features = ["full"] }
 tower-service = "0.3"
 
 # Syntax
-tree-sitter = { version = "0.25", features = ["default"] }
+tree-sitter = { version = "0.27", features = ["default"] }
 tree-sitter-language = "0.1"
-tree-sitter-highlight = "0.25"
+tree-sitter-highlight = "0.27"
 ropey = "=2.0.0-beta.1"
 
 # TextMate
@@ -142,7 +142,3 @@ tracing-appender = "0.2"
 tracing-tree = "0.3"
 unicode-normalization = "0.1.5"
 unicode-segmentation = "1.0"
-
-# GUI
-egui = "0.29"
-eframe = "0.29"

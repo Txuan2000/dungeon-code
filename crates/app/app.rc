@@ -1,0 +1,2 @@
+// Windows resources: app icon (Explorer, shortcuts, taskbar).
+1 ICON "resources/icon.ico"

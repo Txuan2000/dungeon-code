@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document describes the **Liquid Glass** visual design for dng-code, inspired by macOS translucency, blur, and depth. The design targets the egui/eframe GUI (G7–G14) while keeping the codebase dependency-light.
+This document describes the **Liquid Glass** visual design for dng-code, inspired by macOS translucency, blur, and depth. It is implemented on GPUI (Zed) via gpui-kit in `crates/app` (`src/glass.rs` holds the palette); the window uses the Windows 11 Mica backdrop for real translucency. The egui front-end was removed.
 
 ## Design Principles
 
@@ -119,7 +119,7 @@ This document describes the **Liquid Glass** visual design for dng-code, inspire
 - Hover tint transition: 120ms.
 - Tab switch cross-fade: 150ms.
 
-## Implementation Notes for egui
+## Implementation Notes for egui (historical, egui front-end removed)
 
 - egui does not support true backdrop blur; simulate translucency with `egui::Color32::from_rgba_premultiplied(r, g, b, a)` on panel fills.
 - Use `ui.visuals_mut().panel_fill` and `widgets.*` overrides to inject the palette above.

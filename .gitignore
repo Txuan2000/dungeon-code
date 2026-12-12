@@ -7,3 +7,6 @@
 .fastembed_cache/
 **/*.rs.bk
 *.pdb
+
+# Dungeon extension build output (extension-sdk/build.py)
+extension-sdk/**/bin/

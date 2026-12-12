@@ -6,7 +6,7 @@
 pub mod highlighter;
 pub mod buffer;
 
-pub use highlighter::{HighlightNode, Highlighter, LanguageId};
+pub use highlighter::{HighlightSpan, Highlighter, LanguageId, TokenType};
 pub use buffer::{Offset, Position, RopeBuffer};
 
 /// Syntax module for language detection and Tree-sitter integration.

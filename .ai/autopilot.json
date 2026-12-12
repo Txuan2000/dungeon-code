@@ -1,0 +1,33 @@
+{
+  "roadmap": "ROADMAP.md",
+  "base": "feat/gpui-extensions",
+  "branch": "autopilot/roadmap",
+  "checks": [
+    "cargo check --workspace --all-targets",
+    "cargo test -p dng-app --lib"
+  ],
+  "coder": {
+    "server": "http://192.168.0.101:8083",
+    "ctx": 16384,
+    "max_tokens": 4096,
+    "temperature": 0.3,
+    "model": "coding",
+    "api_key_env": "DNG_GATEWAY_KEY"
+  },
+  "reviewer": {
+    "server": "http://192.168.0.101:8083",
+    "ctx": 16384,
+    "max_tokens": 1024,
+    "temperature": 0.2,
+    "model": "coding",
+    "api_key_env": "DNG_GATEWAY_KEY"
+  },
+  "max_plan_rounds": 2,
+  "max_fix_rounds": 6,
+  "start_server": "",
+  "env": {
+    "GPUI_FXC_PATH": ".dng/tools/fxc/fxc.exe"
+  },
+  "escalate": null,
+  "lesson_threshold": 2
+}
