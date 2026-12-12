@@ -88,6 +88,7 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("switch_theme", "Preferences: Toggle Dark/Light Theme", ""),
     ("split_right", "View: Split Editor Right", "Ctrl+\\"),
     ("split_down", "View: Split Editor Down", ""),
+    ("goto_line", "Go to Line...", "Ctrl+G"),
     ("close_split", "View: Close Editor Group", ""),
     ("check_updates", "Help: Check for Updates...", ""),
     ("about", "Help: About", ""),

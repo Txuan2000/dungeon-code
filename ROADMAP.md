@@ -36,8 +36,8 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   `.on_action(cx.listener(Self::goto_line))` (không có `handle_action`; chỉ định nghĩa `fn goto_line` MỘT lần).
 - **Kiểm tra**: `cargo check -p dng-app`
 - **Yêu cầu bắt buộc**:
-  - [ ] Ctrl+G và Command Palette đều mở hộp "Đi tới dòng".
-  - [ ] Nhập hợp lệ đưa con trỏ tới dòng/cột; nhập sai không làm gì, không panic.
+  - [x] Ctrl+G và Command Palette đều mở hộp "Đi tới dòng".
+  - [x] Nhập hợp lệ đưa con trỏ tới dòng/cột; nhập sai không làm gì, không panic.
 
 #### T03: Dọn văn bản khi lưu
 - **Phạm vi**: `crates/app/src/save_hooks.rs`, `crates/app/src/lib.rs`

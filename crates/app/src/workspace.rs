@@ -31,7 +31,7 @@ actions!(
         NewFile, OpenFile, OpenFolder, Save, SaveAs, SaveAll, CloseTab, CloseAll, Quit,
         ToggleSidebar, TogglePanel, ToggleTerminal, QuickOpen, CommandPalette, FindInFiles,
         ShowProblems, ShowOutput, OpenSettings, SwitchTheme, SplitRight, SplitDown, CloseSplit,
-        CheckUpdates, About, RefreshExplorer, RunCheck, ShowExtensions
+        CheckUpdates, About, RefreshExplorer, RunCheck, ShowExtensions, GotoLine
     ]
 );
 
@@ -59,6 +59,7 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("ctrl-shift-x", ShowExtensions, None),
         KeyBinding::new("ctrl-,", OpenSettings, None),
         KeyBinding::new("ctrl-\\", SplitRight, None),
+        KeyBinding::new("ctrl-g", GotoLine, None),
     ]);
 }
 
@@ -585,6 +586,17 @@ impl Workspace {
         for (g, i, p) in dirty {
             self.write_tab(g, i, p, cx);
         }
+    }
+
+    fn goto_line(&mut self, _: &GotoLine, window: &mut Window, cx: &mut Context<Self>) {
+        self.prompt_name("Đi tới dòng", "", |this, text, window, cx| {
+            if let Some((line, col)) = dng_app::goto::parse_goto(&text, 0) {
+                if let Some(tab) = this.active_tab() {
+                    let pos = Position::new((line.saturating_sub(1)) as u32, (col.saturating_sub(1)) as u32);
+                    tab.editor.clone().update(cx, |e, cx| e.set_cursor_position(pos, window, cx));
+                }
+            }
+        }, window, cx);
     }
 
     fn remove_tab(&mut self, g: usize, i: usize, cx: &mut Context<Self>) {
@@ -1566,6 +1578,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::save))
             .on_action(cx.listener(Self::save_as))
             .on_action(cx.listener(Self::save_all))
+                .on_action(cx.listener(Self::goto_line))
             .on_action(cx.listener(Self::close_tab))
             .on_action(cx.listener(Self::close_all))
             .on_action(cx.listener(Self::quit))

@@ -25,6 +25,8 @@ enum Entry {
     Command(String, String, String),
 }
 
+use crate::workspace::{Workspace, PaletteMode, NewFile, OpenFile, OpenFolder, Save, SaveAs, SaveAll, CloseTab, CloseAll, ToggleSidebar, TogglePanel, ToggleTerminal, FindInFiles, RunCheck, ShowOutput, OpenSettings, SwitchTheme, SplitRight, SplitDown, GotoLine, CloseSplit, CheckUpdates, About, ShowExtensions, Quit};
+
 impl Workspace {
     pub fn open_palette(&mut self, mode: PaletteMode, window: &mut Window, cx: &mut Context<Self>) {
         if mode == PaletteMode::Files && self.palette_files.is_empty() {
@@ -112,6 +114,7 @@ impl Workspace {
             "switch_theme" => Box::new(SwitchTheme),
             "split_right" => Box::new(SplitRight),
             "split_down" => Box::new(SplitDown),
+            "goto_line" => Box::new(GotoLine),
             "close_split" => Box::new(CloseSplit),
             id if id.starts_with("open_recent:") => {
                 let path = PathBuf::from(id.trim_start_matches("open_recent:"));
