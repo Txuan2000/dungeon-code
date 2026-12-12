@@ -13,3 +13,4 @@ pub mod vscode_ext;
 pub mod exthost;
 pub mod save_hooks;
 pub mod recent;
+pub mod git_ops;

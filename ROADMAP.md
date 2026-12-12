@@ -116,9 +116,9 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   (`git init`, ghi file, stage, commit với `-c user.name=t -c user.email=t@t`) rồi kiểm tra `status` rỗng.
 - **Kiểm tra**: `cargo test -p dng-app --lib git_ops`
 - **Yêu cầu bắt buộc**:
-  - [ ] Lỗi git trả về `Err` kèm stderr, không panic.
-  - [ ] Commit message rỗng bị từ chối.
-  - [ ] Test tích hợp dọn thư mục tạm khi xong.
+  - [x] Lỗi git trả về `Err` kèm stderr, không panic.
+  - [x] Commit message rỗng bị từ chối.
+  - [x] Test tích hợp dọn thư mục tạm khi xong.
 
 #### T10: Stage/Unstage và Commit trong view Source Control
 - **Phạm vi**: `crates/app/src/panels.rs`, `crates/app/src/workspace.rs`
