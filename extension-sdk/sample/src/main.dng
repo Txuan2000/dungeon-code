@@ -39,7 +39,7 @@ fn main():
                     dngcode.register_command("sample.stats", "Sample: Show Stats")
                     dngcode.register_command("sample.sign", "Sample: Insert Signature")
                     dngcode.ok(msg)
-                elif msg.method == "didOpen" or msg.method == "didSave" or msg.method == "didChangeActive":
+                elif msg.method == "didOpen" or msg.method == "didSave" or msg.method == "didChange" or msg.method == "didChangeActive":
                     refresh(dngcode.editor(msg))
                 elif msg.method == "executeCommand":
                     run_command(msg)

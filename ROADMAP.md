@@ -162,8 +162,8 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   `workspace.onDidChangeTextDocument` khi nhận `didChange` (theo cách `didSave` đang phát `onDidSaveTextDocument`).
 - **Kiểm tra**: `cargo test -p dng-app --lib exthost`
 - **Yêu cầu bắt buộc**:
-  - [ ] Extension mẫu cập nhật số từ khi đang gõ.
-  - [ ] Extension JS nhận `onDidChangeTextDocument`.
+  - [x] Extension mẫu cập nhật số từ khi đang gõ.
+  - [x] Extension JS nhận `onDidChangeTextDocument`.
 
 #### T14: Tắt Node host khi không còn extension JavaScript
 - **Phạm vi**: `crates/app/src/ext_runtime.rs`
