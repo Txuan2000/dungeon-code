@@ -112,6 +112,7 @@ impl Workspace {
             "about" => Box::new(About),
             "extensions" => Box::new(ShowExtensions),
             "quit" => Box::new(Quit),
+            "goto_line" => Box::new(GotoLine),
             // Not built in: an extension command.
             other => {
                 if !self.run_ext_command(other, cx) {

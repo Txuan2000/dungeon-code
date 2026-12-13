@@ -127,6 +127,36 @@ impl AppSettings {
         let _ = self.save();
     }
 
+    /// Có xóa dấu cách thừa ở cuối dòng khi lưu không? (mặc định false)
+    pub fn trim_trailing_whitespace(&self) -> bool {
+        self.settings
+            .get("files.trimTrailingWhitespace")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+    }
+
+    /// Đặt trimTrailingWhitespace (lưu dưới dạng JSON boolean).
+    pub fn set_trim_trailing_whitespace(&mut self, value: bool) {
+        self.settings
+            .set("files.trimTrailingWhitespace".to_string(), SettingsValue::Bool(value));
+        let _ = self.save();
+    }
+
+    /// Có chèn dòng newline cuối cùng khi lưu không? (mặc định false)
+    pub fn insert_final_newline(&self) -> bool {
+        self.settings
+            .get("files.insertFinalNewline")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+    }
+
+    /// Đặt insertFinalNewline (lưu dưới dạng JSON boolean).
+    pub fn set_insert_final_newline(&mut self, value: bool) {
+        self.settings
+            .set("files.insertFinalNewline".to_string(), SettingsValue::Bool(value));
+        let _ = self.save();
+    }
+
     /// Lưu settings vào file JSON.
     pub fn save(&self) -> std::io::Result<()> {
         let json = serde_json::to_string_pretty(&self.settings.to_json())

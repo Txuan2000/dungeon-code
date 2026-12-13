@@ -13,6 +13,7 @@ mod glass;
 mod palette;
 mod panels;
 mod prompt;
+mod save_hooks;
 mod terminal_view;
 mod workspace;
 

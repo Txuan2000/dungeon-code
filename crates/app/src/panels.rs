@@ -364,6 +364,14 @@ impl Workspace {
                 .child(row("Word Wrap", "editor.wordWrap", "Tự xuống dòng khi dòng dài hơn khung editor.", switch("set-wrap", s.word_wrap(), |w| {
                     let v = !w.settings.word_wrap();
                     w.settings.set_word_wrap(v)
+                }, cx)))
+                .child(row("Trim Trailing Whitespace", "files.trimTrailingWhitespace", "Xóa khoảng trắng cuối dòng khi lưu.", switch("set-trim-tw", s.trim_trailing_whitespace(), |w| {
+                    let v = !w.settings.trim_trailing_whitespace();
+                    w.settings.set_trim_trailing_whitespace(v)
+                }, cx)))
+                .child(row("Insert Final Newline", "files.insertFinalNewline", "Thêm dòng trống cuối file khi lưu.", switch("set-insert-newline", s.insert_final_newline(), |w| {
+                    let v = !w.settings.insert_final_newline();
+                    w.settings.set_insert_final_newline(v)
                 }, cx))),
         )
     }

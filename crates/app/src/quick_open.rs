@@ -93,6 +93,7 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("about", "Help: About", ""),
     ("extensions", "View: Show Extensions", "Ctrl+Shift+X"),
     ("quit", "File: Exit", ""),
+    ("goto_line", "Go to Line...", "Ctrl+G"),
 ];
 
 #[cfg(test)]

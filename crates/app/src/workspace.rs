@@ -31,7 +31,7 @@ actions!(
         NewFile, OpenFile, OpenFolder, Save, SaveAs, SaveAll, CloseTab, CloseAll, Quit,
         ToggleSidebar, TogglePanel, ToggleTerminal, QuickOpen, CommandPalette, FindInFiles,
         ShowProblems, ShowOutput, OpenSettings, SwitchTheme, SplitRight, SplitDown, CloseSplit,
-        CheckUpdates, About, RefreshExplorer, RunCheck, ShowExtensions
+        CheckUpdates, About, RefreshExplorer, RunCheck, ShowExtensions, GotoLine
     ]
 );
 
@@ -59,6 +59,7 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("ctrl-shift-x", ShowExtensions, None),
         KeyBinding::new("ctrl-,", OpenSettings, None),
         KeyBinding::new("ctrl-\\", SplitRight, None),
+        KeyBinding::new("ctrl-g", GotoLine, None),
     ]);
 }
 
@@ -494,14 +495,22 @@ impl Workspace {
     }
 
     /// Write tab `(g, i)` to `path`; returns success.
-    fn write_tab(&mut self, g: usize, i: usize, path: PathBuf, cx: &mut Context<Self>) -> bool {
+    fn write_tab(&mut self, g: usize, i: usize, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(tab) = self.groups.get_mut(g).and_then(|g| g.tabs.get_mut(i)) else { return false };
         let value = tab.editor.read(cx).value();
-        match std::fs::write(&path, value.as_bytes()) {
+        let (content, changed) = crate::save_hooks::prepare_for_save(
+            &value,
+            self.settings.trim_trailing_whitespace(),
+            self.settings.insert_final_newline(),
+        );
+        match std::fs::write(&path, content.as_bytes()) {
             Ok(()) => {
                 if tab.path.as_deref() != Some(path.as_path()) {
                     let lang = language_for(&path);
                     tab.editor.update(cx, |e, cx| e.set_highlighter(lang, cx));
+                }
+                if changed {
+                    tab.editor.update(cx, |e, cx| e.set_value(content, window, cx));
                 }
                 tab.title = file_name(&path);
                 tab.path = Some(path.clone());
@@ -530,7 +539,7 @@ impl Workspace {
         let Some(tab) = self.groups.get(g).and_then(|g| g.tabs.get(i)) else { return };
         if let (Some(path), false) = (&tab.path, force_prompt) {
             let path = path.clone();
-            if self.write_tab(g, i, path, cx) && then_close {
+            if self.write_tab(g, i, path, window, cx) && then_close {
                 self.remove_tab(g, i, cx);
             }
             return;
@@ -541,10 +550,10 @@ impl Workspace {
         let rx = cx.prompt_for_new_path(&dir, Some(&name));
         cx.spawn_in(window, async move |this, cx| {
             if let Ok(Ok(Some(path))) = rx.await {
-                this.update(cx, |this, cx| {
+                this.update_in(cx, |this, window, cx| {
                     // The tab may have moved while the dialog was open: find it by editor.
                     let Some((g, i)) = this.find_tab(&editor) else { return };
-                    if this.write_tab(g, i, path, cx) && then_close {
+                    if this.write_tab(g, i, path, window, cx) && then_close {
                         this.remove_tab(g, i, cx);
                     }
                 })
@@ -566,7 +575,7 @@ impl Workspace {
         }
     }
 
-    fn save_all(&mut self, _: &SaveAll, _: &mut Window, cx: &mut Context<Self>) {
+    fn save_all(&mut self, _: &SaveAll, window: &mut Window, cx: &mut Context<Self>) {
         let dirty: Vec<(usize, usize, PathBuf)> = self
             .groups
             .iter()
@@ -576,7 +585,7 @@ impl Workspace {
             })
             .collect();
         for (g, i, p) in dirty {
-            self.write_tab(g, i, p, cx);
+            self.write_tab(g, i, p, window, cx);
         }
     }
 
@@ -738,6 +747,21 @@ impl Workspace {
         self.sidebar_open = true;
         self.search_input.update(cx, |i, cx| i.focus(window, cx));
         cx.notify();
+    }
+
+    fn goto_line(&mut self, _: &GotoLine, window: &mut Window, cx: &mut Context<Self>) {
+        let tab = match self.active_tab() {
+            Some(t) => t,
+            None => return,
+        };
+        let editor = tab.editor.clone();
+        let line_count = editor.read(cx).value().lines().count();
+        let initial = line_count.to_string();
+        self.prompt_name("Đi tới dòng", &initial, move |this, text, window, cx| {
+            if let Some((line, col)) = dng_app::goto::parse_goto(&text, line_count) {
+                editor.update(cx, |e, cx| e.set_cursor_position(Position::new(line.saturating_sub(1) as u32, col.saturating_sub(1) as u32), window, cx));
+            }
+        }, window, cx);
     }
 
     fn show_problems(&mut self, _: &ShowProblems, window: &mut Window, cx: &mut Context<Self>) {
@@ -1584,6 +1608,7 @@ impl Render for Workspace {
                 this.sidebar_open = true;
                 cx.notify();
             }))
+            .on_action(cx.listener(Self::goto_line))
             .child(self.render_title_bar(glass, cx))
             .child(
                 h_flex()
