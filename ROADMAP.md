@@ -1,6 +1,6 @@
 # ROADMAP — hoàn thiện dng-code
 
-Lộ trình cho `dng-ai-hub autopilot` (model nhỏ/vừa chạy local, xem skill `autopilot`). Mỗi task chạm 1–3 file,
+Lộ trình cho `dng-ai-hub autopilot` (model nhỏ/vừa chạy local, xem skill `dng-autopilot`). Mỗi task chạm 1–3 file,
 có lệnh kiểm tra và yêu cầu bắt buộc; autopilot làm lần lượt: plan → review plan → code → kiểm tra → review code →
 sửa → commit + push, rồi mở PR khi hết task. Task đánh `[x]` là đã xong (autopilot tự đánh khi commit).
 
@@ -29,14 +29,15 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
 - **Phạm vi**: `crates/app/src/workspace.rs`, `crates/app/src/quick_open.rs`, `crates/app/src/palette.rs`
 - **Việc cần làm**: Thêm action `GotoLine` vào macro `actions!` trong `workspace.rs` và `KeyBinding::new("ctrl-g", GotoLine, None)`.
   Handler mở hộp nhập bằng `self.prompt_name("Đi tới dòng", "", ..)` (hàm có sẵn); trong callback dùng
-  `dng_app::goto::parse_goto(&text, số_dòng)` rồi `tab.editor.update(cx, |e, cx| e.set_cursor_position(Position::new(line-1, col-1), window, cx))`
-  như hàm `open_at` đang làm. Số dòng lấy từ nội dung editor (`e.value()` đếm `lines()`). Thêm
+  `dng_app::goto::parse_goto(&text, số_dòng)` (callback có dạng `|this, text, window, cx|`; `None` thì `return`), rồi làm y như `open_at`:
+  `if let Some(tab) = this.active_tab() { let pos = Position::new((line - 1) as u32, (col - 1) as u32); tab.editor.clone().update(cx, |e, cx| e.set_cursor_position(pos, window, cx)); }`. Số dòng lấy từ nội dung editor (`e.value()` đếm `lines()`). Thêm
   `("goto_line", "Go to Line...", "Ctrl+G")` vào `COMMANDS` trong `quick_open.rs` và nhánh `"goto_line"` trong
-  `run_command` của `palette.rs`. Đăng ký handler giống các action khác (`.on_action(cx.listener(...))`).
+  `run_command` của `palette.rs`. Đăng ký handler trong `render` của `workspace.rs`: ngay sau dòng `.on_action(cx.listener(Self::save_all))` thêm
+  `.on_action(cx.listener(Self::goto_line))` (không có `handle_action`; chỉ định nghĩa `fn goto_line` MỘT lần).
 - **Kiểm tra**: `cargo check -p dng-app`
 - **Yêu cầu bắt buộc**:
-  - [ ] Ctrl+G và Command Palette đều mở hộp "Đi tới dòng".
-  - [ ] Nhập hợp lệ đưa con trỏ tới dòng/cột; nhập sai không làm gì, không panic.
+  - [x] Ctrl+G và Command Palette đều mở hộp "Đi tới dòng".
+  - [x] Nhập hợp lệ đưa con trỏ tới dòng/cột; nhập sai không làm gì, không panic.
 
 #### T03: Dọn văn bản khi lưu
 - **Phạm vi**: `crates/app/src/save_hooks.rs`, `crates/app/src/lib.rs`
@@ -46,8 +47,8 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   Khai báo `pub mod save_hooks;` trong `lib.rs`. Unit test cho LF, CRLF, file rỗng, nhiều dòng trống cuối file.
 - **Kiểm tra**: `cargo test -p dng-app --lib save_hooks`
 - **Yêu cầu bắt buộc**:
-  - [ ] Cả hai cờ tắt thì trả về đúng văn bản gốc.
-  - [ ] Test phủ LF, CRLF, rỗng, nhiều dòng trống cuối.
+  - [x] Cả hai cờ tắt thì trả về đúng văn bản gốc.
+  - [x] Test phủ LF, CRLF, rỗng, nhiều dòng trống cuối.
 
 #### T04: Áp dụng dọn văn bản khi lưu theo setting
 - **Phạm vi**: `crates/app/src/settings.rs`, `crates/app/src/workspace.rs`
@@ -55,11 +56,15 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   mặc định false) và `insert_final_newline()` (key `files.insertFinalNewline`, mặc định false), viết theo mẫu
   `word_wrap()`; thêm setter tương ứng theo mẫu `set_word_wrap`. Trong `write_tab` của `workspace.rs`, trước khi ghi
   file, gọi `dng_app::save_hooks::prepare_for_save(...)` với hai setting; nếu văn bản thay đổi thì cập nhật lại editor
-  (`set_value`) để nội dung hiển thị khớp file. Thêm test round-trip setting trong `settings.rs`.
+  (`set_value`) để nội dung hiển thị khớp file. `write_tab` hiện KHÔNG có `window` (không tồn tại `cx.window()` hay
+  `cx.window_handle()`): thêm tham số `window: &mut Window` trước `cx` và sửa đủ 3 chỗ gọi — trong `save_tab` truyền
+  `window`; trong `cx.spawn_in` của `save_tab` đổi `this.update(cx, |this, cx|` thành `this.update_in(cx, |this, window, cx|`;
+  trong `save_all` đổi `_: &mut Window` thành `window: &mut Window` rồi truyền `window`. Thêm test round-trip setting vào `mod tests` CÓ SẴN của `settings.rs` (chèn sau dòng `    use super::*;`),
+  KHÔNG tạo `mod tests` thứ hai.
 - **Kiểm tra**: `cargo test -p dng-app --lib settings`
 - **Yêu cầu bắt buộc**:
-  - [ ] Hai setting đọc/ghi được, mặc định false.
-  - [ ] Lưu file áp dụng dọn văn bản khi bật; tắt thì file giữ nguyên.
+  - [x] Hai setting đọc/ghi được, mặc định false.
+  - [x] Lưu file áp dụng dọn văn bản khi bật; tắt thì file giữ nguyên.
 
 #### T05: Công tắc trong trang Settings
 - **Phạm vi**: `crates/app/src/panels.rs`
@@ -120,17 +125,53 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   - [ ] Commit message rỗng bị từ chối.
   - [ ] Test tích hợp dọn thư mục tạm khi xong.
 
-#### T10: Stage/Unstage và Commit trong view Source Control
-- **Phạm vi**: `crates/app/src/panels.rs`, `crates/app/src/workspace.rs`
-- **Việc cần làm**: Trong `render_git`: mỗi dòng có nút "+" (stage) hoặc "−" (unstage, khi mã trạng thái ở cột
-  index khác khoảng trắng) gọi `git_ops::stage/unstage` rồi `refresh_git()`. Phía trên danh sách: ô nhập message
-  (một `InputState` mới giữ trong `Workspace`, tạo giống ô tìm kiếm) và nút "Commit" gọi `git_ops::commit`; thành công
-  thì xóa ô nhập, ghi Output, `refresh_git()`; lỗi thì hiện thông báo lỗi (Notification như các lỗi khác).
-  `refresh_git` chuyển sang dùng `git_ops::status`.
+#### T10: Mã trạng thái git đầy đủ (XY) cho Source Control
+- **Phạm vi**: `crates/app/src/git_ops.rs`, `crates/app/src/workspace.rs`, `crates/app/src/panels.rs`
+- **Việc cần làm**: `git_ops::parse_porcelain` hiện cắt (`trim`) mã 2 ký tự nên không phân biệt `M ` (đã stage) với ` M`
+  (chưa stage). Giữ nguyên `parse_porcelain` và `status`, thêm vào `git_ops.rs`: `pub fn parse_porcelain_xy(text: &str) -> Vec<(String, String)>`
+  (mã giữ đủ 2 ký tự như `"M "`, `" M"`, `"??"`; đường dẫn là `line[3..]`, với dòng đổi tên có ` -> ` thì lấy phần sau cùng; bỏ dòng ngắn hơn 4 ký tự),
+  `pub fn status_xy(root: &Path) -> Result<Vec<(String, String)>, String>` (chạy `git status --porcelain` như `status` rồi gọi `parse_porcelain_xy`),
+  và `pub fn is_staged(xy: &str) -> bool` (ký tự đầu của `xy` không phải khoảng trắng và không phải `?`). Test trong `mod tests` CÓ SẴN của `git_ops.rs`
+  (nếu chưa có thì tạo đúng một `#[cfg(test)] mod tests`): `is_staged("M ")`, `is_staged("A ")`, `is_staged("MM")` đúng; `is_staged(" M")`, `is_staged("??")`, `is_staged("")` sai;
+  `parse_porcelain_xy(" M a.rs\nM  b.rs\n?? c.rs\n")` trả `[(" M","a.rs"),("M ","b.rs"),("??","c.rs")]`.
+  Trong `workspace.rs`, `refresh_git` đổi thân hàm thành `self.git_status = dng_app::git_ops::status_xy(&self.root).unwrap_or_default();`
+  (module lib: từ bin phải gọi `dng_app::git_ops::`, không phải `crate::git_ops::`). Trong `render_git` của `panels.rs`, vì mã giờ có khoảng trắng:
+  đổi `match code.as_str()` thành `match code.trim()` và hiển thị `code.trim().to_string()` thay cho `code.clone()`. Không thêm gì khác.
+- **Kiểm tra**: `cargo test -p dng-app --lib git_ops`
+- **Yêu cầu bắt buộc**:
+  - [ ] `parse_porcelain_xy`, `status_xy`, `is_staged` đúng với các ví dụ trên và có test.
+  - [ ] `refresh_git` dùng `status_xy`; màu và mã hiển thị trong danh sách thay đổi không đổi so với trước.
+
+#### T20: Nút stage/unstage trên từng dòng Source Control
+- **Phạm vi**: `crates/app/src/panels.rs`
+- **Việc cần làm**: Trong `render_git`, mỗi dòng thêm một nút ở cuối dòng (sau `.child(rel.clone())`): tính
+  `let staged = dng_app::git_ops::is_staged(code);` (mã `code` là XY đầy đủ nhờ T10; nhớ `rel` được clone cho closure).
+  Nút dùng `Button::new(("git-stage", i)).icon(if staged { IconName::Minus } else { IconName::Plus }).ghost().xsmall()`
+  (cả hai biến thể `IconName::Plus` và `IconName::Minus` đã có, xem `panels.rs` quanh dòng 301) và
+  `.on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); ... }))`: gọi `dng_app::git_ops::unstage(&this.root, &rel)` khi `staged`,
+  ngược lại `dng_app::git_ops::stage(&this.root, &rel)`; nếu trả `Err(e)` thì `this.output.error(e)`; sau đó `this.refresh_git(); cx.notify();`.
+  `cx.stop_propagation()` để bấm nút không mở file của dòng. Chỉ sửa `render_git`.
 - **Kiểm tra**: `cargo check -p dng-app`
 - **Yêu cầu bắt buộc**:
-  - [ ] Stage, unstage, commit hoạt động từ giao diện.
-  - [ ] Lỗi (ví dụ chưa cấu hình user.email) hiện cho người dùng, app không panic.
+  - [ ] Dòng chưa stage có nút "+", dòng đã stage có nút "−"; bấm xong danh sách tự làm mới.
+  - [ ] Lỗi từ git ghi vào Output, không panic.
+
+#### T21: Ô nhập message và nút Commit trong Source Control
+- **Phạm vi**: `crates/app/src/workspace.rs`, `crates/app/src/panels.rs`
+- **Việc cần làm**: Trong `workspace.rs`: thêm field `pub commit_input: Entity<InputState>` vào struct `Workspace` (cạnh `search_input`, ~dòng 122),
+  tạo trong `new` ngay sau `search_input` (~dòng 192): `let commit_input = cx.new(|cx| InputState::new(window, cx).placeholder("Commit message"));`
+  và thêm `commit_input,` vào danh sách field của `Self { .. }` (cạnh `search_input,`, ~dòng 251; thiếu dòng này sẽ lỗi E0063).
+  Thêm `pub fn do_commit(&mut self, window: &mut Window, cx: &mut Context<Self>)`: `let msg = self.commit_input.read(cx).value().to_string();`
+  rồi `match dng_app::git_ops::commit(&self.root, &msg)`: `Ok(hash)` thì `self.commit_input.update(cx, |i, cx| i.set_value(String::new(), window, cx));`,
+  `self.output.info(format!("Đã commit {hash}"));`, `self.refresh_git();`, `cx.notify();`; `Err(e)` thì `self.output.error(e.clone());` và
+  `window.push_notification(e, cx);` (như chỗ kiểm tra cập nhật ~dòng 874). Trong `panels.rs`: `render_git` thêm tham số `window: &Window` sau `glass`
+  (như `render_search`), sửa chỗ gọi duy nhất trong `render_sidebar` của `workspace.rs` (~dòng 1286) thành `self.render_git(glass, window, cx)`; rồi thêm
+  một hàng ngay trước `div().id("git-list")`:
+  `h_flex().px_3().pb_2().gap_2().child(div().flex_1().child(crate::glass::field(&self.commit_input, glass, window, cx))).child(Button::new("git-commit").label("Commit").xsmall().on_click(cx.listener(|this, _, window, cx| this.do_commit(window, cx))))`.
+- **Kiểm tra**: `cargo check -p dng-app`
+- **Yêu cầu bắt buộc**:
+  - [ ] Nhập message rồi bấm Commit thì commit các file đã stage, xóa ô nhập, ghi Output, làm mới danh sách.
+  - [ ] Lỗi (message rỗng, chưa cấu hình user.email, không có gì được stage) hiện thành thông báo và ghi Output, app không panic.
 
 #### T11: Ahead/behind trên status bar
 - **Phạm vi**: `crates/app/src/git_ops.rs`, `crates/app/src/workspace.rs`
