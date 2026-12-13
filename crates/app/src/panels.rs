@@ -79,14 +79,16 @@ impl Workspace {
             .child(div().id("search-results").flex_1().overflow_y_scroll().child(body))
     }
 
-    pub fn render_git(&self, glass: Glass, cx: &mut Context<Self>) -> impl IntoElement {
+    pub fn render_git(&self, glass: Glass, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rows = self.git_status.iter().enumerate().map(|(i, (code, rel))| {
             let path = self.root.join(rel);
-            let color = match code.as_str() {
+            let color = match code.trim() {
                 "M" | "MM" => glass.warning,
                 "D" => glass.error,
                 _ => hsla(140. / 360., 0.6, 0.5, 1.),
             };
+                let staged = dng_app::git_ops::is_staged(code);
+                let rel_clone = rel.clone();
             h_flex()
                 .id(("git", i))
                 .px_4()
@@ -94,8 +96,22 @@ impl Workspace {
                 .text_sm()
                 .rounded_sm()
                 .hover(|s| s.bg(glass.hover))
-                .child(div().w(px(22.)).text_xs().text_color(color).child(code.clone()))
+                .child(div().w(px(22.)).text_xs().text_color(color).child(code.trim().to_string()))
                 .child(rel.clone())
+                    .child(Button::new(("git-stage", i)).icon(if staged { IconName::Minus } else { IconName::Plus }).ghost().xsmall().on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        if staged {
+                            if let Err(e) = dng_app::git_ops::unstage(&this.root, &rel_clone) {
+                                this.output.error(e);
+                        }
+                        } else {
+                            if let Err(e) = dng_app::git_ops::stage(&this.root, &rel_clone) {
+                                this.output.error(e);
+                        }
+                        }
+                        this.refresh_git();
+                        cx.notify();
+                    })))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     if path.is_file() {
                         this.open_path(path.clone(), window, cx);
@@ -120,8 +136,9 @@ impl Workspace {
                         this.refresh_git();
                         cx.notify();
                     }))),
-            )
-            .child(div().id("git-list").flex_1().overflow_y_scroll().children(rows))
+                                    )
+                                    .child(h_flex().px_3().pb_2().gap_2().child(div().flex_1().child(crate::glass::field(&self.commit_input, glass, window, cx))).child(Button::new("git-commit").label("Commit").xsmall().on_click(cx.listener(|this, _, window, cx| this.do_commit(window, cx)))))
+                                    .child(div().id("git-list").flex_1().overflow_y_scroll().children(rows))
     }
 
     pub fn render_panel(&self, glass: Glass, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -142,7 +159,7 @@ impl Workspace {
         let body = match self.panel_tab {
             PanelTab::Terminal => self.render_terminal(glass, cx).into_any_element(),
             PanelTab::Problems => self.render_problems(glass, cx).into_any_element(),
-            PanelTab::Output => self.render_output(glass).into_any_element(),
+            PanelTab::Output => self.render_output(glass, cx).into_any_element(),
         };
         v_flex()
             .size_full()
@@ -231,21 +248,43 @@ impl Workspace {
             }))
     }
 
-    fn render_output(&self, glass: Glass) -> impl IntoElement {
-        div()
-            .id("output")
+    fn render_output(&self, glass: Glass, cx: &mut Context<Self>) -> impl IntoElement {
+        v_flex()
+            .id("output-panel")
             .size_full()
-            .px_3()
-            .overflow_y_scroll()
-            .text_xs()
-            .children(self.output.entries().iter().map(|e| {
-                let color = match e.level {
-                    LogLevel::Info => glass.text,
-                    LogLevel::Warn => glass.warning,
-                    LogLevel::Error => glass.error,
-                };
-                h_flex().gap_2().child(div().text_color(glass.muted).child(e.timestamp.clone())).child(div().text_color(color).child(e.message.clone()))
-            }))
+            .child(
+                h_flex()
+                    .justify_between()
+                    .px_3()
+                    .py_1()
+                    .border_b_1()
+                    .border_color(glass.rim_strong)
+                    .child(div().text_xs().text_color(glass.muted).child("Output"))
+                    .child(
+                        Button::new("clear-output")
+                            .label("Xóa")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.output.clear();
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .id("output")
+                    .flex_1()
+                    .px_3()
+                    .overflow_y_scroll()
+                    .text_xs()
+                    .children(self.output.entries().iter().map(|e| {
+                        let color = match e.level {
+                            LogLevel::Info => glass.text,
+                            LogLevel::Warn => glass.warning,
+                            LogLevel::Error => glass.error,
+                        };
+                        h_flex().gap_2().child(div().text_color(glass.muted).child(e.timestamp.clone())).child(div().text_color(color).child(e.message.clone()))
+                    })),
+            )
     }
 
     /// Settings page shown as an editor tab: grouped rows, macOS-style switches and steppers.
@@ -365,14 +404,24 @@ impl Workspace {
                     let v = !w.settings.word_wrap();
                     w.settings.set_word_wrap(v)
                 }, cx)))
-                .child(row("Trim Trailing Whitespace", "files.trimTrailingWhitespace", "Xóa khoảng trắng cuối dòng khi lưu.", switch("set-trim-tw", s.trim_trailing_whitespace(), |w| {
-                    let v = !w.settings.trim_trailing_whitespace();
-                    w.settings.set_trim_trailing_whitespace(v)
-                }, cx)))
-                .child(row("Insert Final Newline", "files.insertFinalNewline", "Thêm dòng trống cuối file khi lưu.", switch("set-insert-newline", s.insert_final_newline(), |w| {
-                    let v = !w.settings.insert_final_newline();
-                    w.settings.set_insert_final_newline(v)
-                }, cx))),
+                .child(row(
+                    "Xóa khoảng trắng cuối dòng khi lưu",
+                    "files.trimTrailingWhitespace",
+                    "Tự động loại bỏ khoảng trắng thừa ở cuối dòng khi lưu file.",
+                    switch("trim-whitespace", s.trim_trailing_whitespace(), |w| {
+                        let v = !w.settings.trim_trailing_whitespace();
+                        w.settings.set_trim_trailing_whitespace(v);
+                    }, cx),
+                ))
+                .child(row(
+                    "Thêm dòng trống cuối file khi lưu",
+                    "files.insertFinalNewline",
+                    "Đảm bảo file luôn kết thúc bằng một dòng trống khi lưu.",
+                    switch("final-newline", s.insert_final_newline(), |w| {
+                        let v = !w.settings.insert_final_newline();
+                        w.settings.set_insert_final_newline(v);
+                    }, cx),
+                )),
         )
     }
 }

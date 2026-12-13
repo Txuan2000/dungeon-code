@@ -111,7 +111,7 @@ nó build từ nguồn.
 | --- | --- | --- |
 | `initialize` | request | Ngay sau khi chạy. Đăng ký lệnh ở đây. |
 | `executeCommand` | request | Người dùng chạy lệnh của extension. `dngcode.command(msg)` cho id lệnh. |
-| `didOpen` / `didSave` / `didChangeActive` | notification | Mở / lưu / chuyển sang file khác. |
+| `didOpen` / `didSave` / `didChange` / `didChangeActive` | notification | Mở / lưu / thay đổi nội dung / chuyển sang file khác. |
 | `deactivate` | request | Tắt extension hoặc đóng dng-code. Trả lời rồi thoát. |
 
 Mọi thông điệp kèm ngữ cảnh editor: `dngcode.editor(msg)` → `Editor { path, language, text }`

@@ -25,6 +25,8 @@ enum Entry {
     Command(String, String, String),
 }
 
+use crate::workspace::{Workspace, PaletteMode, NewFile, OpenFile, OpenFolder, Save, SaveAs, SaveAll, CloseTab, CloseAll, ToggleSidebar, TogglePanel, ToggleTerminal, FindInFiles, RunCheck, ShowOutput, OpenSettings, SwitchTheme, SplitRight, SplitDown, GotoLine, CloseSplit, CheckUpdates, About, ShowExtensions, Quit};
+
 impl Workspace {
     pub fn open_palette(&mut self, mode: PaletteMode, window: &mut Window, cx: &mut Context<Self>) {
         if mode == PaletteMode::Files && self.palette_files.is_empty() {
@@ -67,6 +69,11 @@ impl Workspace {
                     let name = self.extensions.iter().find(|e| &e.id == ext).map(|e| e.display_name.clone()).unwrap_or_default();
                     all.push((id.clone(), title.clone(), name));
                 }
+                for path in self.settings.string_list("workbench.recentFolders") {
+                    if let Some(name) = std::path::Path::new(&path).file_name().and_then(|n| n.to_str()) {
+                        all.push((format!("open_recent:{}", path), format!("Open Recent: {}", name), "".to_string()));
+                    }
+                }
                 rank(&query, &all, |c| c.1.clone(), LIMIT).into_iter().map(|(id, label, keys)| Entry::Command(id.clone(), label.clone(), keys.clone())).collect()
             }
             None => Vec::new(),
@@ -107,12 +114,19 @@ impl Workspace {
             "switch_theme" => Box::new(SwitchTheme),
             "split_right" => Box::new(SplitRight),
             "split_down" => Box::new(SplitDown),
+            "goto_line" => Box::new(GotoLine),
             "close_split" => Box::new(CloseSplit),
+            id if id.starts_with("open_recent:") => {
+                let path = PathBuf::from(id.trim_start_matches("open_recent:"));
+                if path.exists() {
+                    self.set_root(path, window, cx);
+                }
+                return;
+            }
             "check_updates" => Box::new(CheckUpdates),
             "about" => Box::new(About),
             "extensions" => Box::new(ShowExtensions),
             "quit" => Box::new(Quit),
-            "goto_line" => Box::new(GotoLine),
             // Not built in: an extension command.
             other => {
                 if !self.run_ext_command(other, cx) {

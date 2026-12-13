@@ -22,8 +22,8 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   Thêm `pub mod goto;` vào `lib.rs` (giữ thứ tự chữ cái). Có `#[cfg(test)] mod tests` phủ mọi trường hợp trên.
 - **Kiểm tra**: `cargo test -p dng-app --lib goto`
 - **Yêu cầu bắt buộc**:
-  - [ ] `parse_goto` đúng cho mọi dạng nhập nêu trên, không panic với chuỗi bất kỳ.
-  - [ ] Có ít nhất 6 assert trong test, gồm đúng các ví dụ trên.
+  - [x] `parse_goto` đúng cho mọi dạng nhập nêu trên, không panic với chuỗi bất kỳ.
+  - [x] Có ít nhất 6 assert trong test, gồm đúng các ví dụ trên.
 
 #### T02: Lệnh "Go to Line" (Ctrl+G)
 - **Phạm vi**: `crates/app/src/workspace.rs`, `crates/app/src/quick_open.rs`, `crates/app/src/palette.rs`
@@ -73,7 +73,7 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   `settings.save()` giống công tắc word wrap hiện có.
 - **Kiểm tra**: `cargo check -p dng-app`
 - **Yêu cầu bắt buộc**:
-  - [ ] Hai công tắc hiển thị trạng thái hiện tại và lưu khi bật/tắt.
+  - [x] Hai công tắc hiển thị trạng thái hiện tại và lưu khi bật/tắt.
 
 ### Giai đoạn 2 — Thư mục gần đây và phiên làm việc
 
@@ -85,8 +85,8 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   (ngược với `string_list`, theo cách `toggle_in_list` lưu mảng). Test cho cả hai.
 - **Kiểm tra**: `cargo test -p dng-app --lib recent`, `cargo test -p dng-app --lib settings`
 - **Yêu cầu bắt buộc**:
-  - [ ] Không trùng lặp, mới nhất ở đầu, không quá `cap`.
-  - [ ] `set_string_list` rồi `string_list` trả lại đúng danh sách.
+  - [x] Không trùng lặp, mới nhất ở đầu, không quá `cap`.
+  - [x] `set_string_list` rồi `string_list` trả lại đúng danh sách.
 
 #### T07: Ghi nhớ thư mục khi mở và lệnh "Open Recent"
 - **Phạm vi**: `crates/app/src/workspace.rs`, `crates/app/src/palette.rs`
@@ -96,8 +96,8 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   trong `run_command` nhận tiền tố `open_recent:` và gọi `set_root` với đường dẫn đó nếu thư mục còn tồn tại.
 - **Kiểm tra**: `cargo check -p dng-app`
 - **Yêu cầu bắt buộc**:
-  - [ ] Mở thư mục thì nó lên đầu danh sách gần đây.
-  - [ ] Command Palette liệt kê và mở được thư mục gần đây; thư mục đã bị xóa thì bỏ qua, không panic.
+  - [x] Mở thư mục thì nó lên đầu danh sách gần đây.
+  - [x] Command Palette liệt kê và mở được thư mục gần đây; thư mục đã bị xóa thì bỏ qua, không panic.
 
 #### T08: Mở lại thư mục gần nhất khi khởi động
 - **Phạm vi**: `crates/app/src/main.rs`, `crates/app/src/workspace.rs`
@@ -121,9 +121,9 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   (`git init`, ghi file, stage, commit với `-c user.name=t -c user.email=t@t`) rồi kiểm tra `status` rỗng.
 - **Kiểm tra**: `cargo test -p dng-app --lib git_ops`
 - **Yêu cầu bắt buộc**:
-  - [ ] Lỗi git trả về `Err` kèm stderr, không panic.
-  - [ ] Commit message rỗng bị từ chối.
-  - [ ] Test tích hợp dọn thư mục tạm khi xong.
+  - [x] Lỗi git trả về `Err` kèm stderr, không panic.
+  - [x] Commit message rỗng bị từ chối.
+  - [x] Test tích hợp dọn thư mục tạm khi xong.
 
 #### T10: Mã trạng thái git đầy đủ (XY) cho Source Control
 - **Phạm vi**: `crates/app/src/git_ops.rs`, `crates/app/src/workspace.rs`, `crates/app/src/panels.rs`
@@ -203,8 +203,8 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   `workspace.onDidChangeTextDocument` khi nhận `didChange` (theo cách `didSave` đang phát `onDidSaveTextDocument`).
 - **Kiểm tra**: `cargo test -p dng-app --lib exthost`
 - **Yêu cầu bắt buộc**:
-  - [ ] Extension mẫu cập nhật số từ khi đang gõ.
-  - [ ] Extension JS nhận `onDidChangeTextDocument`.
+  - [x] Extension mẫu cập nhật số từ khi đang gõ.
+  - [x] Extension JS nhận `onDidChangeTextDocument`.
 
 #### T14: Tắt Node host khi không còn extension JavaScript
 - **Phạm vi**: `crates/app/src/ext_runtime.rs`
@@ -213,8 +213,8 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   động lại host (đường đi hiện có). Ghi một dòng Output "đã tắt Node host".
 - **Kiểm tra**: `cargo check -p dng-app`
 - **Yêu cầu bắt buộc**:
-  - [ ] Tắt extension JS cuối cùng thì tiến trình node kết thúc.
-  - [ ] Bật lại extension JS thì host chạy lại bình thường.
+  - [x] Tắt extension JS cuối cùng thì tiến trình node kết thúc.
+  - [x] Bật lại extension JS thì host chạy lại bình thường.
 
 #### T15: `workspace.findFiles` trong lớp giả lập API VS Code
 - **Phạm vi**: `crates/app/src/exthost_node.js`, `crates/app/src/exthost.rs`
@@ -246,7 +246,7 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   test chứng minh ghi 1500 dòng thì còn đúng 1000 dòng mới nhất.
 - **Kiểm tra**: `cargo test -p dng-app --lib log`
 - **Yêu cầu bắt buộc**:
-  - [ ] Nút xóa hoạt động; test giới hạn pass.
+  - [x] Nút xóa hoạt động; test giới hạn pass.
 
 ### Giai đoạn 6 — Tài liệu và nghiệm thu
 
@@ -257,7 +257,7 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   Sửa dữ liệu nếu test phát hiện trùng.
 - **Kiểm tra**: `cargo test -p dng-app --lib quick_open`
 - **Yêu cầu bắt buộc**:
-  - [ ] Test pass, không có id hoặc phím tắt trùng.
+  - [x] Test pass, không có id hoặc phím tắt trùng.
 
 #### T19: Cập nhật hướng dẫn người dùng
 - **Phạm vi**: `docs/user_guide.md`
@@ -267,4 +267,4 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   về egui và đường dẫn không còn đúng (`~/.dng/...`, `dng-app --version`).
 - **Kiểm tra**: `cargo check -p dng-app`
 - **Yêu cầu bắt buộc**:
-  - [ ] Không còn nhắc egui hay đường dẫn sai; phím tắt khớp `COMMANDS`.
+  - [x] Không còn nhắc egui hay đường dẫn sai; phím tắt khớp `COMMANDS`.

@@ -102,6 +102,11 @@ impl AppSettings {
         }
     }
 
+    /// Đặt danh sách chuỗi cho `key` và lưu lại.
+    pub fn set_string_list(&mut self, key: &str, items: Vec<String>) {
+        self.set_value(key.to_string(), SettingsValue::Array(items.into_iter().map(SettingsValue::String).collect()));
+    }
+
     /// Thêm (`on`) hoặc bỏ `item` khỏi danh sách chuỗi `key`, rồi lưu.
     pub fn toggle_in_list(&mut self, key: &str, item: &str, on: bool) {
         let mut list = self.string_list(key);
@@ -127,7 +132,6 @@ impl AppSettings {
         let _ = self.save();
     }
 
-    /// Có xóa dấu cách thừa ở cuối dòng khi lưu không? (mặc định false)
     pub fn trim_trailing_whitespace(&self) -> bool {
         self.settings
             .get("files.trimTrailingWhitespace")
@@ -135,14 +139,12 @@ impl AppSettings {
             .unwrap_or(false)
     }
 
-    /// Đặt trimTrailingWhitespace (lưu dưới dạng JSON boolean).
     pub fn set_trim_trailing_whitespace(&mut self, value: bool) {
         self.settings
             .set("files.trimTrailingWhitespace".to_string(), SettingsValue::Bool(value));
         let _ = self.save();
     }
 
-    /// Có chèn dòng newline cuối cùng khi lưu không? (mặc định false)
     pub fn insert_final_newline(&self) -> bool {
         self.settings
             .get("files.insertFinalNewline")
@@ -150,7 +152,6 @@ impl AppSettings {
             .unwrap_or(false)
     }
 
-    /// Đặt insertFinalNewline (lưu dưới dạng JSON boolean).
     pub fn set_insert_final_newline(&mut self, value: bool) {
         self.settings
             .set("files.insertFinalNewline".to_string(), SettingsValue::Bool(value));
@@ -193,11 +194,15 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let mut s = AppSettings::new(&dir);
+        s.set_trim_trailing_whitespace(true);
+        s.set_insert_final_newline(true);
         s.set_theme("light");
         s.set_font_size(16.0);
         s.set_word_wrap(true);
         s.set_tab_size(2);
         let loaded = AppSettings::new(&dir);
+        assert!(loaded.trim_trailing_whitespace());
+        assert!(loaded.insert_final_newline());
         assert_eq!(loaded.theme(), "light");
         assert_eq!(loaded.font_size(), 16.0);
         assert!(loaded.word_wrap());

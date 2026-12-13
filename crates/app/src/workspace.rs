@@ -120,6 +120,7 @@ pub struct Workspace {
     pub checking: bool,
     pub search: SearchModel,
     pub search_input: Entity<InputState>,
+        pub commit_input: Entity<InputState>,
     pub searching: bool,
     pub terminal: Option<Entity<TerminalView>>,
     pub terminal_error: Option<SharedString>,
@@ -190,6 +191,7 @@ impl Workspace {
 
         let tree = cx.new(|cx| TreeState::new(cx).items(tree_items(scan(&root, 0))));
         let search_input = cx.new(|cx| InputState::new(window, cx).placeholder("Tìm trong workspace (Enter)"));
+                let commit_input = cx.new(|cx| InputState::new(window, cx).placeholder("Commit message"));
         let palette_input = cx.new(|cx| InputState::new(window, cx));
         let ext_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Lọc extension..."));
 
@@ -249,6 +251,7 @@ impl Workspace {
             checking: false,
             search: SearchModel::new(),
             search_input,
+                        commit_input,
             searching: false,
             palette: None,
             palette_input,
@@ -440,6 +443,13 @@ impl Workspace {
     }
 
     pub fn set_root(&mut self, root: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let mut recent = self.settings.string_list("workbench.recentFolders");
+        recent.retain(|p| p != &root.to_string_lossy().to_string());
+        recent.insert(0, root.to_string_lossy().to_string());
+        recent.truncate(10);
+        self.settings.set_string_list("workbench.recentFolders", recent);
+        let _ = self.settings.save();
+
         self.root = root;
         self.settings = AppSettings::new(&self.root);
         // The new workspace's settings.jsonc applies right away (without rewriting it).
@@ -497,20 +507,22 @@ impl Workspace {
     /// Write tab `(g, i)` to `path`; returns success.
     fn write_tab(&mut self, g: usize, i: usize, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(tab) = self.groups.get_mut(g).and_then(|g| g.tabs.get_mut(i)) else { return false };
-        let value = tab.editor.read(cx).value();
-        let (content, changed) = crate::save_hooks::prepare_for_save(
+        let mut value = tab.editor.read(cx).value();
+        let settings = &self.settings;
+        let prepared = dng_app::save_hooks::prepare_for_save(
             &value,
-            self.settings.trim_trailing_whitespace(),
-            self.settings.insert_final_newline(),
+            settings.trim_trailing_whitespace(),
+            settings.insert_final_newline(),
         );
-        match std::fs::write(&path, content.as_bytes()) {
+        if prepared != value {
+            value = prepared.into();
+            tab.editor.update(cx, |e, cx| e.set_value(value.clone(), window, cx));
+        }
+        match std::fs::write(&path, value.as_bytes()) {
             Ok(()) => {
                 if tab.path.as_deref() != Some(path.as_path()) {
                     let lang = language_for(&path);
                     tab.editor.update(cx, |e, cx| e.set_highlighter(lang, cx));
-                }
-                if changed {
-                    tab.editor.update(cx, |e, cx| e.set_value(content, window, cx));
                 }
                 tab.title = file_name(&path);
                 tab.path = Some(path.clone());
@@ -587,6 +599,17 @@ impl Workspace {
         for (g, i, p) in dirty {
             self.write_tab(g, i, p, window, cx);
         }
+    }
+
+    fn goto_line(&mut self, _: &GotoLine, window: &mut Window, cx: &mut Context<Self>) {
+        self.prompt_name("Đi tới dòng", "", |this, text, window, cx| {
+            if let Some((line, col)) = dng_app::goto::parse_goto(&text, 0) {
+                if let Some(tab) = this.active_tab() {
+                    let pos = Position::new((line.saturating_sub(1)) as u32, (col.saturating_sub(1)) as u32);
+                    tab.editor.clone().update(cx, |e, cx| e.set_cursor_position(pos, window, cx));
+                }
+            }
+        }, window, cx);
     }
 
     fn remove_tab(&mut self, g: usize, i: usize, cx: &mut Context<Self>) {
@@ -747,21 +770,6 @@ impl Workspace {
         self.sidebar_open = true;
         self.search_input.update(cx, |i, cx| i.focus(window, cx));
         cx.notify();
-    }
-
-    fn goto_line(&mut self, _: &GotoLine, window: &mut Window, cx: &mut Context<Self>) {
-        let tab = match self.active_tab() {
-            Some(t) => t,
-            None => return,
-        };
-        let editor = tab.editor.clone();
-        let line_count = editor.read(cx).value().lines().count();
-        let initial = line_count.to_string();
-        self.prompt_name("Đi tới dòng", &initial, move |this, text, window, cx| {
-            if let Some((line, col)) = dng_app::goto::parse_goto(&text, line_count) {
-                editor.update(cx, |e, cx| e.set_cursor_position(Position::new(line.saturating_sub(1) as u32, col.saturating_sub(1) as u32), window, cx));
-            }
-        }, window, cx);
     }
 
     fn show_problems(&mut self, _: &ShowProblems, window: &mut Window, cx: &mut Context<Self>) {
@@ -931,13 +939,24 @@ impl Workspace {
         .detach();
     }
 
+            pub fn do_commit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+                let msg = self.commit_input.read(cx).value().to_string();
+                match dng_app::git_ops::commit(&self.root, &msg) {
+                    Ok(hash) => {
+                        self.commit_input.update(cx, |i, cx| i.set_value(String::new(), window, cx));
+                        self.output.info(format!("Đã commit {hash}"));
+                        self.refresh_git();
+                        cx.notify();
+                    }
+                    Err(e) => {
+                        self.output.error(e.clone());
+                        window.push_notification(e, cx);
+                    }
+                }
+            }
+
     pub fn refresh_git(&mut self) {
-        self.git_status = git(&self.root, &["status", "--porcelain"])
-            .unwrap_or_default()
-            .lines()
-            .filter(|l| l.len() > 3)
-            .map(|l| (l[..2].trim().to_string(), l[3..].to_string()))
-            .collect();
+            self.git_status = dng_app::git_ops::status_xy(&self.root).unwrap_or_default();
     }
 
     // ---------- explorer file operations ----------
@@ -1278,7 +1297,7 @@ impl Workspace {
         let (header, body): (&str, AnyElement) = match self.activity {
             Activity::Explorer => ("EXPLORER", self.render_explorer(glass)),
             Activity::Search => ("SEARCH", self.render_search(glass, window, cx).into_any_element()),
-            Activity::Git => ("SOURCE CONTROL", self.render_git(glass, cx).into_any_element()),
+            Activity::Git => ("SOURCE CONTROL", self.render_git(glass, window, cx).into_any_element()),
             Activity::Extensions => ("EXTENSIONS", self.render_extensions(glass, window, cx).into_any_element()),
         };
         let root = self.root.clone();
@@ -1583,6 +1602,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::save))
             .on_action(cx.listener(Self::save_as))
             .on_action(cx.listener(Self::save_all))
+                .on_action(cx.listener(Self::goto_line))
             .on_action(cx.listener(Self::close_tab))
             .on_action(cx.listener(Self::close_all))
             .on_action(cx.listener(Self::quit))
@@ -1608,7 +1628,6 @@ impl Render for Workspace {
                 this.sidebar_open = true;
                 cx.notify();
             }))
-            .on_action(cx.listener(Self::goto_line))
             .child(self.render_title_bar(glass, cx))
             .child(
                 h_flex()

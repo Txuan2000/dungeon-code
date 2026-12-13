@@ -41,7 +41,7 @@ const Uri = {
   joinPath: (u, ...parts) => Uri.file(path.join(u.fsPath, ...parts)),
 };
 
-const events = { open: new EventEmitter(), save: new EventEmitter(), active: new EventEmitter(), config: new EventEmitter() };
+const events = { open: new EventEmitter(), save: new EventEmitter(), change: new EventEmitter(), active: new EventEmitter(), config: new EventEmitter() };
 
 function documentOf(e) {
   const text = e.text || '';
@@ -207,6 +207,7 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
       }
       case 'didOpen': setEditor(p); events.open.fire(documentOf(editor)); return;
       case 'didSave': setEditor(p); events.save.fire(documentOf(editor)); return;
+      case 'didChange': setEditor(p); events.change.fire(documentOf(editor)); return;
       case 'didChangeActive': setEditor(p); events.active.fire(editorFor(ext || 'host')); return;
       case 'deactivate': {
         const e = exts.get(ext);

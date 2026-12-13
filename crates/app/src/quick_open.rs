@@ -88,12 +88,12 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("switch_theme", "Preferences: Toggle Dark/Light Theme", ""),
     ("split_right", "View: Split Editor Right", "Ctrl+\\"),
     ("split_down", "View: Split Editor Down", ""),
+    ("goto_line", "Go to Line...", "Ctrl+G"),
     ("close_split", "View: Close Editor Group", ""),
     ("check_updates", "Help: Check for Updates...", ""),
     ("about", "Help: About", ""),
     ("extensions", "View: Show Extensions", "Ctrl+Shift+X"),
     ("quit", "File: Exit", ""),
-    ("goto_line", "Go to Line...", "Ctrl+G"),
 ];
 
 #[cfg(test)]
@@ -120,5 +120,29 @@ mod tests {
         std::fs::write(dir.join("src/b.rs"), "").unwrap();
         assert_eq!(list_files(&dir), [PathBuf::from("src").join("b.rs")]);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn test_commands_consistency() {
+        let mut ids = std::collections::HashSet::new();
+        let mut shortcuts = std::collections::HashMap::new();
+
+        for &(id, title, shortcut) in COMMANDS {
+            assert!(ids.insert(id), "Duplicate command id: {}", id);
+
+            let is_grouped = title.contains(": ");
+            let starts_upper = title.chars().next().map_or(false, |c| c.is_uppercase());
+            assert!(
+                is_grouped || starts_upper,
+                "Title must be 'Group: Name' or start with uppercase: '{}'",
+                title
+            );
+
+            if !shortcut.is_empty() {
+                if let Some(existing_id) = shortcuts.insert(shortcut, id) {
+                    panic!("Duplicate shortcut '{}' used by '{}' and '{}'", shortcut, existing_id, id);
+                }
+            }
+        }
     }
 }

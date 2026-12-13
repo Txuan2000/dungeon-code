@@ -288,8 +288,21 @@ impl Workspace {
         if self.ext_rt.active.remove(id) {
             self.deliver(id, "deactivate", json!({}), true);
         }
+        let is_js = self.extensions.iter().find(|e| e.id == id).is_some_and(|e| e.main.is_some());
         self.ext_rt.dungeon.remove(id); // dropping kills the process if it didn't exit
         self.ext_rt.status.retain(|s| s.ext != id);
+
+        if is_js {
+            let any_js_active = self.ext_rt.active.iter().any(|active_id| {
+                self.extensions.iter().any(|e| e.id == *active_id && e.main.is_some())
+            });
+            if !any_js_active {
+                if let Some(mut node) = self.ext_rt.node.take() {
+                    let _ = node.kill();
+                    self.output.info("đã tắt Node host");
+                }
+            }
+        }
     }
 
     /// Run an extension command (activating its extension on demand).
