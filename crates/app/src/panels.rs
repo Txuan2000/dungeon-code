@@ -87,6 +87,8 @@ impl Workspace {
                 "D" => glass.error,
                 _ => hsla(140. / 360., 0.6, 0.5, 1.),
             };
+                let staged = dng_app::git_ops::is_staged(code);
+                let rel_clone = rel.clone();
             h_flex()
                 .id(("git", i))
                 .px_4()
@@ -96,6 +98,20 @@ impl Workspace {
                 .hover(|s| s.bg(glass.hover))
                 .child(div().w(px(22.)).text_xs().text_color(color).child(code.trim().to_string()))
                 .child(rel.clone())
+                    .child(Button::new(("git-stage", i)).icon(if staged { IconName::Minus } else { IconName::Plus }).ghost().xsmall().on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        if staged {
+                            if let Err(e) = dng_app::git_ops::unstage(&this.root, &rel_clone) {
+                                this.output.error(e);
+                        }
+                        } else {
+                            if let Err(e) = dng_app::git_ops::stage(&this.root, &rel_clone) {
+                                this.output.error(e);
+                        }
+                        }
+                        this.refresh_git();
+                        cx.notify();
+                    })))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     if path.is_file() {
                         this.open_path(path.clone(), window, cx);
