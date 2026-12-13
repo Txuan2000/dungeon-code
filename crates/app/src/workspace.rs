@@ -937,12 +937,7 @@ impl Workspace {
     }
 
     pub fn refresh_git(&mut self) {
-        self.git_status = git(&self.root, &["status", "--porcelain"])
-            .unwrap_or_default()
-            .lines()
-            .filter(|l| l.len() > 3)
-            .map(|l| (l[..2].trim().to_string(), l[3..].to_string()))
-            .collect();
+            self.git_status = dng_app::git_ops::status_xy(&self.root).unwrap_or_default();
     }
 
     // ---------- explorer file operations ----------

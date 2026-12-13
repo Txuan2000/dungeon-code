@@ -82,7 +82,7 @@ impl Workspace {
     pub fn render_git(&self, glass: Glass, cx: &mut Context<Self>) -> impl IntoElement {
         let rows = self.git_status.iter().enumerate().map(|(i, (code, rel))| {
             let path = self.root.join(rel);
-            let color = match code.as_str() {
+            let color = match code.trim() {
                 "M" | "MM" => glass.warning,
                 "D" => glass.error,
                 _ => hsla(140. / 360., 0.6, 0.5, 1.),
@@ -94,7 +94,7 @@ impl Workspace {
                 .text_sm()
                 .rounded_sm()
                 .hover(|s| s.bg(glass.hover))
-                .child(div().w(px(22.)).text_xs().text_color(color).child(code.clone()))
+                .child(div().w(px(22.)).text_xs().text_color(color).child(code.trim().to_string()))
                 .child(rel.clone())
                 .on_click(cx.listener(move |this, _, window, cx| {
                     if path.is_file() {
