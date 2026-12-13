@@ -79,7 +79,7 @@ impl Workspace {
             .child(div().id("search-results").flex_1().overflow_y_scroll().child(body))
     }
 
-    pub fn render_git(&self, glass: Glass, cx: &mut Context<Self>) -> impl IntoElement {
+    pub fn render_git(&self, glass: Glass, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rows = self.git_status.iter().enumerate().map(|(i, (code, rel))| {
             let path = self.root.join(rel);
             let color = match code.trim() {
@@ -136,8 +136,9 @@ impl Workspace {
                         this.refresh_git();
                         cx.notify();
                     }))),
-            )
-            .child(div().id("git-list").flex_1().overflow_y_scroll().children(rows))
+                                    )
+                                    .child(h_flex().px_3().pb_2().gap_2().child(div().flex_1().child(crate::glass::field(&self.commit_input, glass, window, cx))).child(Button::new("git-commit").label("Commit").xsmall().on_click(cx.listener(|this, _, window, cx| this.do_commit(window, cx)))))
+                                    .child(div().id("git-list").flex_1().overflow_y_scroll().children(rows))
     }
 
     pub fn render_panel(&self, glass: Glass, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

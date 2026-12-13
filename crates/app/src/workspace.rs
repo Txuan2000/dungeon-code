@@ -120,6 +120,7 @@ pub struct Workspace {
     pub checking: bool,
     pub search: SearchModel,
     pub search_input: Entity<InputState>,
+        pub commit_input: Entity<InputState>,
     pub searching: bool,
     pub terminal: Option<Entity<TerminalView>>,
     pub terminal_error: Option<SharedString>,
@@ -190,6 +191,7 @@ impl Workspace {
 
         let tree = cx.new(|cx| TreeState::new(cx).items(tree_items(scan(&root, 0))));
         let search_input = cx.new(|cx| InputState::new(window, cx).placeholder("Tìm trong workspace (Enter)"));
+                let commit_input = cx.new(|cx| InputState::new(window, cx).placeholder("Commit message"));
         let palette_input = cx.new(|cx| InputState::new(window, cx));
         let ext_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Lọc extension..."));
 
@@ -249,6 +251,7 @@ impl Workspace {
             checking: false,
             search: SearchModel::new(),
             search_input,
+                        commit_input,
             searching: false,
             palette: None,
             palette_input,
@@ -936,6 +939,22 @@ impl Workspace {
         .detach();
     }
 
+            pub fn do_commit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+                let msg = self.commit_input.read(cx).value().to_string();
+                match dng_app::git_ops::commit(&self.root, &msg) {
+                    Ok(hash) => {
+                        self.commit_input.update(cx, |i, cx| i.set_value(String::new(), window, cx));
+                        self.output.info(format!("Đã commit {hash}"));
+                        self.refresh_git();
+                        cx.notify();
+                    }
+                    Err(e) => {
+                        self.output.error(e.clone());
+                        window.push_notification(e, cx);
+                    }
+                }
+            }
+
     pub fn refresh_git(&mut self) {
             self.git_status = dng_app::git_ops::status_xy(&self.root).unwrap_or_default();
     }
@@ -1278,7 +1297,7 @@ impl Workspace {
         let (header, body): (&str, AnyElement) = match self.activity {
             Activity::Explorer => ("EXPLORER", self.render_explorer(glass)),
             Activity::Search => ("SEARCH", self.render_search(glass, window, cx).into_any_element()),
-            Activity::Git => ("SOURCE CONTROL", self.render_git(glass, cx).into_any_element()),
+            Activity::Git => ("SOURCE CONTROL", self.render_git(glass, window, cx).into_any_element()),
             Activity::Extensions => ("EXTENSIONS", self.render_extensions(glass, window, cx).into_any_element()),
         };
         let root = self.root.clone();
