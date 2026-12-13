@@ -125,17 +125,53 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   - [x] Commit message rỗng bị từ chối.
   - [x] Test tích hợp dọn thư mục tạm khi xong.
 
-#### T10: Stage/Unstage và Commit trong view Source Control
-- **Phạm vi**: `crates/app/src/panels.rs`, `crates/app/src/workspace.rs`
-- **Việc cần làm**: Trong `render_git`: mỗi dòng có nút "+" (stage) hoặc "−" (unstage, khi mã trạng thái ở cột
-  index khác khoảng trắng) gọi `git_ops::stage/unstage` rồi `refresh_git()`. Phía trên danh sách: ô nhập message
-  (một `InputState` mới giữ trong `Workspace`, tạo giống ô tìm kiếm) và nút "Commit" gọi `git_ops::commit`; thành công
-  thì xóa ô nhập, ghi Output, `refresh_git()`; lỗi thì hiện thông báo lỗi (Notification như các lỗi khác).
-  `refresh_git` chuyển sang dùng `git_ops::status`.
+#### T10: Mã trạng thái git đầy đủ (XY) cho Source Control
+- **Phạm vi**: `crates/app/src/git_ops.rs`, `crates/app/src/workspace.rs`, `crates/app/src/panels.rs`
+- **Việc cần làm**: `git_ops::parse_porcelain` hiện cắt (`trim`) mã 2 ký tự nên không phân biệt `M ` (đã stage) với ` M`
+  (chưa stage). Giữ nguyên `parse_porcelain` và `status`, thêm vào `git_ops.rs`: `pub fn parse_porcelain_xy(text: &str) -> Vec<(String, String)>`
+  (mã giữ đủ 2 ký tự như `"M "`, `" M"`, `"??"`; đường dẫn là `line[3..]`, với dòng đổi tên có ` -> ` thì lấy phần sau cùng; bỏ dòng ngắn hơn 4 ký tự),
+  `pub fn status_xy(root: &Path) -> Result<Vec<(String, String)>, String>` (chạy `git status --porcelain` như `status` rồi gọi `parse_porcelain_xy`),
+  và `pub fn is_staged(xy: &str) -> bool` (ký tự đầu của `xy` không phải khoảng trắng và không phải `?`). Test trong `mod tests` CÓ SẴN của `git_ops.rs`
+  (nếu chưa có thì tạo đúng một `#[cfg(test)] mod tests`): `is_staged("M ")`, `is_staged("A ")`, `is_staged("MM")` đúng; `is_staged(" M")`, `is_staged("??")`, `is_staged("")` sai;
+  `parse_porcelain_xy(" M a.rs\nM  b.rs\n?? c.rs\n")` trả `[(" M","a.rs"),("M ","b.rs"),("??","c.rs")]`.
+  Trong `workspace.rs`, `refresh_git` đổi thân hàm thành `self.git_status = dng_app::git_ops::status_xy(&self.root).unwrap_or_default();`
+  (module lib: từ bin phải gọi `dng_app::git_ops::`, không phải `crate::git_ops::`). Trong `render_git` của `panels.rs`, vì mã giờ có khoảng trắng:
+  đổi `match code.as_str()` thành `match code.trim()` và hiển thị `code.trim().to_string()` thay cho `code.clone()`. Không thêm gì khác.
+- **Kiểm tra**: `cargo test -p dng-app --lib git_ops`
+- **Yêu cầu bắt buộc**:
+  - [ ] `parse_porcelain_xy`, `status_xy`, `is_staged` đúng với các ví dụ trên và có test.
+  - [ ] `refresh_git` dùng `status_xy`; màu và mã hiển thị trong danh sách thay đổi không đổi so với trước.
+
+#### T20: Nút stage/unstage trên từng dòng Source Control
+- **Phạm vi**: `crates/app/src/panels.rs`
+- **Việc cần làm**: Trong `render_git`, mỗi dòng thêm một nút ở cuối dòng (sau `.child(rel.clone())`): tính
+  `let staged = dng_app::git_ops::is_staged(code);` (mã `code` là XY đầy đủ nhờ T10; nhớ `rel` được clone cho closure).
+  Nút dùng `Button::new(("git-stage", i)).icon(if staged { IconName::Minus } else { IconName::Plus }).ghost().xsmall()`
+  (cả hai biến thể `IconName::Plus` và `IconName::Minus` đã có, xem `panels.rs` quanh dòng 301) và
+  `.on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); ... }))`: gọi `dng_app::git_ops::unstage(&this.root, &rel)` khi `staged`,
+  ngược lại `dng_app::git_ops::stage(&this.root, &rel)`; nếu trả `Err(e)` thì `this.output.error(e)`; sau đó `this.refresh_git(); cx.notify();`.
+  `cx.stop_propagation()` để bấm nút không mở file của dòng. Chỉ sửa `render_git`.
 - **Kiểm tra**: `cargo check -p dng-app`
 - **Yêu cầu bắt buộc**:
-  - [ ] Stage, unstage, commit hoạt động từ giao diện.
-  - [ ] Lỗi (ví dụ chưa cấu hình user.email) hiện cho người dùng, app không panic.
+  - [ ] Dòng chưa stage có nút "+", dòng đã stage có nút "−"; bấm xong danh sách tự làm mới.
+  - [ ] Lỗi từ git ghi vào Output, không panic.
+
+#### T21: Ô nhập message và nút Commit trong Source Control
+- **Phạm vi**: `crates/app/src/workspace.rs`, `crates/app/src/panels.rs`
+- **Việc cần làm**: Trong `workspace.rs`: thêm field `pub commit_input: Entity<InputState>` vào struct `Workspace` (cạnh `search_input`, ~dòng 122),
+  tạo trong `new` ngay sau `search_input` (~dòng 192): `let commit_input = cx.new(|cx| InputState::new(window, cx).placeholder("Commit message"));`
+  và thêm `commit_input,` vào danh sách field của `Self { .. }` (cạnh `search_input,`, ~dòng 251; thiếu dòng này sẽ lỗi E0063).
+  Thêm `pub fn do_commit(&mut self, window: &mut Window, cx: &mut Context<Self>)`: `let msg = self.commit_input.read(cx).value().to_string();`
+  rồi `match dng_app::git_ops::commit(&self.root, &msg)`: `Ok(hash)` thì `self.commit_input.update(cx, |i, cx| i.set_value(String::new(), window, cx));`,
+  `self.output.info(format!("Đã commit {hash}"));`, `self.refresh_git();`, `cx.notify();`; `Err(e)` thì `self.output.error(e.clone());` và
+  `window.push_notification(e, cx);` (như chỗ kiểm tra cập nhật ~dòng 874). Trong `panels.rs`: `render_git` thêm tham số `window: &Window` sau `glass`
+  (như `render_search`), sửa chỗ gọi duy nhất trong `render_sidebar` của `workspace.rs` (~dòng 1286) thành `self.render_git(glass, window, cx)`; rồi thêm
+  một hàng ngay trước `div().id("git-list")`:
+  `h_flex().px_3().pb_2().gap_2().child(div().flex_1().child(crate::glass::field(&self.commit_input, glass, window, cx))).child(Button::new("git-commit").label("Commit").xsmall().on_click(cx.listener(|this, _, window, cx| this.do_commit(window, cx))))`.
+- **Kiểm tra**: `cargo check -p dng-app`
+- **Yêu cầu bắt buộc**:
+  - [ ] Nhập message rồi bấm Commit thì commit các file đã stage, xóa ô nhập, ghi Output, làm mới danh sách.
+  - [ ] Lỗi (message rỗng, chưa cấu hình user.email, không có gì được stage) hiện thành thông báo và ghi Output, app không panic.
 
 #### T11: Ahead/behind trên status bar
 - **Phạm vi**: `crates/app/src/git_ops.rs`, `crates/app/src/workspace.rs`
