@@ -15,7 +15,7 @@ This repository uses a unified local AI toolkit (`tools/ai_hub`, binary `dng-ai-
    - Record durable architectural decisions, conventions, and bug fixes via `dng_knowledge_add`.
    - Check recent cross-agent handoffs with `dng_session_recent`, and log your summary when finishing via `dng_session_log`.
 4. **Roadmap Autopilot (`ROADMAP.md`)**:
-   - To finish the project unattended, start `dng-ai-hub autopilot start` (skill `autopilot`): it loops plan -> review -> code -> test -> review -> fix -> commit+push per task on branch `autopilot/roadmap` in a separate worktree, then opens one PR. Never commit roadmap work to the main branch.
+   - To finish the project unattended, start `dng-ai-hub autopilot start` (skill `dng-autopilot`): it loops plan -> review -> code -> test -> review -> fix -> commit+push per task on branch `autopilot/roadmap` in a separate worktree, then opens one PR. Never commit roadmap work to the main branch.
    - Legacy egui plan (`PLAN_UI_REWORK.md`, obsolete since the GPUI port): use `dng_plan_status`, `dng_plan_next`, `dng_plan_verify`, and `dng_plan_complete` (or `dng-ai-hub plan ...`) to fetch one task at a time, enforce `cargo check`/`test` gates, and auto-tick `[x]` progress.
 5. **Canonical Skills (`.ai/skills/`)**:
    - Edit skills and base instructions ONLY in `.ai/skills/` and `.ai/AGENTS.base.md`, then run `dng-ai-hub sync-skills` to propagate to Antigravity, Claude Code, Codex, and GitHub Copilot.

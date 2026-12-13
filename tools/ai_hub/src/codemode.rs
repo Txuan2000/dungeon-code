@@ -123,7 +123,7 @@ pub fn parse_calls(src: &str) -> Result<Vec<Call>> {
                 let (_, next) = parse_string(src, i)?;
                 i = next;
             }
-            _ if !ident_before(b, i) && (src[i..].starts_with("repo.") || src[i..].starts_with("edit.")) => {
+            _ if !ident_before(b, i) && src.get(i..i + 5).map_or(false, |s| s == "repo." || s == "edit.") => {
                 let module = &src[i..i + 4];
                 let name_start = i + 5;
                 let mut j = name_start;
@@ -205,7 +205,8 @@ fn parse_args(src: &str, mut i: usize) -> Result<(Vec<Arg>, usize)> {
             }
             _ => {
                 let snippet: String = src[i..].chars().take(20).collect();
-                bail!("arguments must be strings or integers, found `{snippet}`");
+                // Usually a raw string closed early by a `"#` inside the text (nested r#"..."#).
+                bail!("arguments must be strings or integers, found `{snippet}`; if the text contains `\"#`, wrap it in r##\"...\"## instead");
             }
         }
     }

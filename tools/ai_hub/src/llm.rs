@@ -94,7 +94,7 @@ pub fn chat(cfg: &ModelConfig, system: &str, user: &str) -> Result<Reply> {
         .into();
     let mut req = agent.post(format!("{}/v1/chat/completions", cfg.server.trim_end_matches('/')));
     if !cfg.api_key_env.is_empty() {
-        let key = api_key(&cfg.api_key_env).with_context(|| format!("env {} not set (nor in {})", cfg.api_key_env, agent_env_path().display()))?;
+        let key = api_key(&cfg.api_key_env).with_context(|| format!("env {} not set (nor in .ai/.env, nor in {})", cfg.api_key_env, agent_env_path().display()))?;
         req = req.header("Authorization", &format!("Bearer {key}"));
     }
     let mut resp = req.send_json(&body).context("model server unreachable")?;
@@ -124,12 +124,23 @@ fn agent_env_path() -> std::path::PathBuf {
 }
 
 /// A key from the environment, else from the agent's `.env` (so the gateway key lives in one place).
+/// The autopilot loads the repo's `.ai/.env` into the environment first.
 fn api_key(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.is_empty()).or_else(|| dotenv_value(&std::fs::read_to_string(agent_env_path()).ok()?, name))
 }
 
+/// `NAME=value` lines of a `.env` file; comments, blanks and empty values skipped.
+pub(crate) fn dotenv_pairs(text: &str) -> Vec<(String, String)> {
+    text.lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
+        .filter_map(|l| l.trim().split_once('='))
+        .map(|(k, v)| (k.trim().trim_start_matches("export ").trim().to_string(), v.trim().trim_matches('"').trim_matches('\'').to_string()))
+        .filter(|(k, v)| !k.is_empty() && !v.is_empty())
+        .collect()
+}
+
 fn dotenv_value(text: &str, name: &str) -> Option<String> {
-    text.lines().filter_map(|l| l.trim().split_once('=')).find(|(k, _)| k.trim().trim_start_matches("export ").trim() == name).map(|(_, v)| v.trim().trim_matches('"').trim_matches('\'').to_string()).filter(|v| !v.is_empty())
+    dotenv_pairs(text).into_iter().find(|(k, _)| k == name).map(|(_, v)| v)
 }
 
 #[cfg(test)]
@@ -141,5 +152,6 @@ mod dotenv_tests {
         assert_eq!(super::dotenv_value(t, "B"), None);
         assert_eq!(super::dotenv_value(t, "DNG_GATEWAY_KEY").as_deref(), Some("k1"));
         assert_eq!(super::dotenv_value(t, "NOPE"), None);
+        assert_eq!(super::dotenv_pairs("# K=v\nA=1\n").len(), 1);
     }
 }

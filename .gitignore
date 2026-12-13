@@ -10,3 +10,6 @@
 
 # Dungeon extension build output (extension-sdk/build.py)
 extension-sdk/**/bin/
+
+# Local secrets (dng-ai-hub reads .ai/.env)
+.env

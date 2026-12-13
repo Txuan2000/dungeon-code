@@ -1,6 +1,6 @@
 ---
 name: code-mode
-description: Read and edit dng-code in ONE round trip with a block of repo.*/edit.* calls (dng_code_mode MCP tool or `dng-ai-hub codemode`). For small/medium models with little context: batch reads, then batch edits, validated before anything is written.
+description: Read and edit dng-code in ONE round trip with a block of repo.*/edit.* calls (dng_code_mode MCP tool or `dng-ai-hub codemode`). For small/medium models with little context, batch reads, then batch edits, validated before anything is written.
 ---
 
 # Code mode

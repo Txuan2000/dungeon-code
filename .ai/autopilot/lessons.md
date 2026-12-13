@@ -7,3 +7,7 @@
 - Copy old_text/anchors character for character from the shown code (without the `N: ` prefix); prefer one or two short whole lines. (auto)
 - An anchor that matches several times is rejected: include a neighbouring unique line (e.g. the fn signature). (auto)
 - error[E0599] (no method): only call methods that appear in the shown code or the project notes; do not guess APIs. (auto)
+- error[E0433] (failed to resolve path): lib modules are `crate::x` inside the lib and `dng_app::x` from the bin; new modules need `pub mod x;` in lib.rs. (auto)
+- error[E0308] (mismatched types): check the exact types in the shown signatures; convert with `.to_string()`, `as usize`, `Some(..)` explicitly. (auto)
+- error[E0425] (cannot find value/function): add the missing `use` or define the item before using it. (auto)
+- A file that already has `#[cfg(test)] mod tests`: put new tests inside it (insert_after its `use super::*;` line); a second `mod tests` is error E0428.

@@ -29,5 +29,12 @@
     "GPUI_FXC_PATH": ".dng/tools/fxc/fxc.exe"
   },
   "escalate": null,
-  "lesson_threshold": 2
+  "lesson_threshold": 2,
+  "agent": {
+    "command": "copilot",
+    "model": "dng-ai-gateway/coding",
+    "rounds": 3,
+    "timeout_secs": 1800,
+    "always": false
+  }
 }

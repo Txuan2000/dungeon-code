@@ -1,5 +1,5 @@
 ---
-name: autopilot
+name: dng-autopilot
 description: Complete the whole dng-code ROADMAP.md unattended with small local models (plan -> review plan -> code -> test -> review code -> fix -> commit+push per task, then one PR). Use for "hoàn thiện dự án", "chạy autopilot", "làm hết roadmap", or to check/stop its progress.
 ---
 
@@ -37,6 +37,8 @@ What the program guarantees (tell the user if asked):
 - Metrics per task (rounds, model calls, cached calls, tokens, minutes, model) appear in `status` and in the PR.
 - Settings: `.ai/autopilot.json` (models, checks, branch). Hints for the models: `.ai/autopilot/notes.md`,
   `.ai/autopilot/lessons.md` (add a lesson when the same mistake repeats).
+- Secrets: `.ai/.env` (gitignored, `NAME=value` lines) is loaded into the run's environment at start, so
+  `api_key_env` keys and the checks see it; variables already set in the shell win.
 
 If the build tool is missing (no such file), build it once:
 `cargo build --release --manifest-path tools/ai_hub/Cargo.toml`

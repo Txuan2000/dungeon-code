@@ -43,6 +43,9 @@ pub struct Config {
     /// A stronger coder tried once on a task the coder could not finish (e.g. a medium model,
     /// local or cloud); null = mark the task blocked right away.
     pub escalate: Option<ModelConfig>,
+    /// A CLI coding agent (Copilot CLI) that codes and reviews a task the API coders could not
+    /// finish, or every task with `always`; null = never.
+    pub agent: Option<AgentConfig>,
     /// Add a known lesson to lessons.md after its mistake shows up in this many tasks.
     pub lesson_threshold: u32,
     /// Run after every task besides the task's own `Kiểm tra` commands.
@@ -71,6 +74,7 @@ impl Default for Config {
             coder: ModelConfig::default(),
             reviewer: ModelConfig::default(),
             escalate: None,
+            agent: None,
             lesson_threshold: 2,
             checks: vec!["cargo check --workspace --all-targets".into()],
             max_plan_rounds: 2,
@@ -81,6 +85,26 @@ impl Default for Config {
             start_server: "agent serve".into(),
             env: BTreeMap::new(),
         }
+    }
+}
+
+/// A non-interactive CLI agent that reads the prompt on stdin (Copilot CLI: `copilot -s --model ..`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AgentConfig {
+    pub command: String,
+    /// e.g. `dng-ai-gateway/coding` (a provider model from ~/.copilot/providers.json).
+    pub model: String,
+    /// Code -> checks -> review rounds before the task is marked blocked.
+    pub rounds: u32,
+    pub timeout_secs: u64,
+    /// Give every task to the agent, skipping the API coder.
+    pub always: bool,
+}
+
+impl Default for AgentConfig {
+    fn default() -> Self {
+        Self { command: "copilot".into(), model: "dng-ai-gateway/coding".into(), rounds: 3, timeout_secs: 1800, always: false }
     }
 }
 
@@ -689,15 +713,7 @@ impl Ctx<'_> {
                 cmds.push(c.clone());
             }
         }
-        let env: Vec<(String, String)> = self
-            .cfg
-            .env
-            .iter()
-            .map(|(k, v)| {
-                let p = self.root.root.join(v);
-                (k.clone(), if !v.is_empty() && p.exists() { plain(&p).to_string_lossy().into_owned() } else { v.clone() })
-            })
-            .collect();
+        let env = self.check_env();
         let mut all = String::new();
         let mut ok = true;
         for c in &cmds {
@@ -716,6 +732,68 @@ impl Ctx<'_> {
         self.m.check_secs += started.elapsed().as_secs_f64();
         let warnings = warning_keys(&all);
         (ok, all, warnings)
+    }
+
+    /// `cfg.env` with values naming a path in the main checkout made absolute.
+    fn check_env(&self) -> Vec<(String, String)> {
+        self.cfg
+            .env
+            .iter()
+            .map(|(k, v)| {
+                let p = self.root.root.join(v);
+                (k.clone(), if !v.is_empty() && p.exists() { plain(&p).to_string_lossy().into_owned() } else { v.clone() })
+            })
+            .collect()
+    }
+
+    /// One non-interactive agent run in the worktree, prompt on stdin; returns its output.
+    /// `review` runs it read-only.
+    fn agent(&mut self, a: &AgentConfig, stage: &str, prompt: &str, review: bool) -> Result<String> {
+        self.seq += 1;
+        let _ = fs::write(self.log_dir.join(format!("{:02}-{stage}.prompt.md", self.seq)), prompt);
+        let mut c = Command::new(&a.command);
+        c.args(["-s", "--no-ask-user", "--no-color", "--model", &a.model, "--allow-all-tools"]);
+        // The harness owns git: it commits and pushes once the checks and the review pass.
+        for d in ["shell(git commit)", "shell(git push)", "shell(git reset)", "shell(git checkout)", "shell(git restore)", "shell(git stash)", "shell(git clean)", "shell(git rebase)", "shell(git switch)"] {
+            c.args(["--deny-tool", d]);
+        }
+        if review {
+            c.args(["--deny-tool", "write"]);
+        }
+        c.current_dir(plain(&self.wt.root)).env("CARGO_TARGET_DIR", plain(&self.target_dir)).envs(self.check_env());
+        let path = self.log_dir.join(format!("{:02}-{stage}.reply.md", self.seq));
+        let file = fs::File::create(&path)?;
+        let err = file.try_clone()?;
+        let started = Instant::now();
+        let mut child = c.stdin(Stdio::piped()).stdout(file).stderr(err).spawn().with_context(|| format!("cannot run agent `{}`", a.command))?;
+        if let Some(mut stdin) = child.stdin.take() {
+            use std::io::Write as _;
+            stdin.write_all(prompt.as_bytes())?;
+        }
+        let timeout = Duration::from_secs(a.timeout_secs);
+        let ok = loop {
+            match child.try_wait()? {
+                Some(s) => break s.success(),
+                None if started.elapsed() > timeout => {
+                    kill_tree(child.id());
+                    let _ = child.wait();
+                    break false;
+                }
+                None => std::thread::sleep(Duration::from_millis(500)),
+            }
+        };
+        let secs = started.elapsed().as_secs_f64();
+        self.m.calls += 1;
+        self.m.model_secs += secs;
+        log(format!("  {stage}: agent {} {:.0}s{}", a.model, secs, if ok { "" } else { " (failed or timed out)" }));
+        let out = fs::read_to_string(&path).unwrap_or_default();
+        // The model server refused the run (Copilot already retried): the work was never attempted,
+        // so stop the run instead of burning rounds and marking the task blocked.
+        if let Some(line) = out.lines().find(|l| l.starts_with("Failed to get response from the AI model")) {
+            bail!("agent model error: {}", cut(line, 300).trim());
+        }
+        // A timeout or crash counts as a failed round.
+        Ok(if ok || !out.trim().is_empty() { out } else { "(the agent failed with no output)".into() })
     }
 
     fn diff(&self, budget: usize) -> String {
@@ -844,12 +922,13 @@ fn process_task(cx: &mut Ctx, task: &Task, baseline: &std::collections::BTreeSet
     for round in 1..=cx.cfg.max_fix_rounds.max(1) {
         let mut u = format!("{knowledge}PLAN (approved):\n{plan}\n");
         let room = budget.saturating_sub(u.len() + feedback.len() + 1500);
-        if round == 1 {
-            // No reads requested: the scope overview is the only code the coder can see.
+        let diff_u0 = git(&cx.wt.root, &["diff", "HEAD", "-U0"]).unwrap_or_default();
+        if diff_u0.trim().is_empty() {
+            // Nothing written yet: full room, the code the coder asked for first (cut drops the tail),
+            // else a squeezed excerpt makes it ask for the same lines again, round after round.
             let base = if reads.trim().is_empty() { &overview } else { &reads };
-            let _ = write!(u, "\nCURRENT CODE:\n{}", cut(&format!("{base}{extra_reads}"), room));
+            let _ = write!(u, "\nCURRENT CODE:\n{}", cut(&format!("{extra_reads}{base}"), room));
         } else {
-            let diff_u0 = git(&cx.wt.root, &["diff", "HEAD", "-U0"]).unwrap_or_default();
             let mut ranges = changed_ranges(&diff_u0);
             ranges.extend(error_locations(&feedback).into_iter().map(|(f, n)| (f, n, n)));
             let around = excerpts(&cx.wt, &ranges, 12, room / 2);
@@ -868,8 +947,9 @@ fn process_task(cx: &mut Ctx, task: &Task, baseline: &std::collections::BTreeSet
         let report = codemode::report(&o);
         let _ = fs::write(cx.log_dir.join(format!("{:02}-code.apply.md", cx.seq)), &report);
         if o.edit_count == 0 && o.read_count > 0 {
-            extra_reads = o.reads;
-            feedback = "You only asked to read code; it is now under CURRENT CODE. Answer with edit calls.".into();
+            // Newest first, keep the earlier reads too.
+            extra_reads = format!("{}{extra_reads}", o.reads);
+            feedback = "You only asked to read code; it is now at the top of CURRENT CODE. Do NOT call repo.read again: answer with edit.* calls only.".into();
             continue;
         }
         if !o.ok || o.edit_count == 0 {
@@ -915,6 +995,61 @@ fn process_task(cx: &mut Ctx, task: &Task, baseline: &std::collections::BTreeSet
         feedback = format!("Checks pass, but the reviewer asked for changes:\n{issues}");
     }
     Ok(Outcome::Blocked { reason: cut(&feedback, 600), rounds: cx.cfg.max_fix_rounds })
+}
+
+/// The task given to the CLI agent: it codes (and runs cargo itself), the harness checks, the
+/// agent reviews read-only; issues and failures go back to it for up to `a.rounds` rounds.
+fn agent_task(cx: &mut Ctx, task: &Task, baseline: &std::collections::BTreeSet<String>, a: &AgentConfig) -> Result<Outcome> {
+    let notes = read_optional(&[&cx.root.root, &cx.wt.root], ".ai/autopilot/notes.md");
+    let mut checks: Vec<String> = task.checks.clone();
+    checks.extend(cx.cfg.checks.iter().filter(|c| !task.checks.contains(c)).cloned());
+    let mut feedback = String::new();
+    for round in 1..=a.rounds.max(1) {
+        let mut p = format!(
+            "You work in a git worktree of dng-code (Rust, GPUI editor). Implement ONLY this roadmap task, then stop.\n\n{}\n\nPROJECT NOTES:\n{notes}\n\nRULES:\n\
+             - Change only the files in the task's scope (Phạm vi) unless the build cannot pass otherwise.\n\
+             - Read the real code before editing; never guess an API: find it with grep in the repo.\n\
+             - No new compiler warnings. Do not commit, push or touch git history: the harness does that.\n\
+             - Before finishing, run these and fix until they pass: {}\n",
+            cx.header,
+            checks.join(" ; ")
+        );
+        if !feedback.is_empty() {
+            let _ = write!(p, "\nYour previous attempt is still in the working tree. FIX THIS NOW:\n{feedback}\n");
+        }
+        cx.agent(a, "agent-code", &p, false)?;
+        let (pass, output, warnings) = cx.checks(task);
+        let _ = fs::write(cx.log_dir.join(format!("{:02}-checks.log", cx.seq)), &output);
+        if !pass {
+            feedback = format!("The checks FAILED:\n{}", failure_digest(&output, 8000));
+            continue;
+        }
+        let new: std::collections::BTreeSet<String> = warnings.difference(baseline).cloned().collect();
+        if !new.is_empty() {
+            feedback = format!("Checks pass but the change added {} compiler warning(s); fix them:\n{}", new.len(), warning_blocks(&output, &new, 6000));
+            continue;
+        }
+        if git(&cx.wt.root, &["status", "--porcelain"]).unwrap_or_default().trim().is_empty() {
+            feedback = "Nothing was changed: implement the task.".into();
+            continue;
+        }
+        log(format!("  agent round {round}: checks pass"));
+        let review = format!("{}\n\nTASK:\n{}\n\nDIFF:\n{}\n\nYou may read files in the repo but do NOT edit anything.", CODE_REVIEWER, cx.header, cx.diff(60_000));
+        let mut r = cx.agent(a, "agent-review", &review, true)?;
+        if !r.to_uppercase().contains("VERDICT:") {
+            r = cx.agent(a, "agent-review", &review, true)?;
+            if !r.to_uppercase().contains("VERDICT:") {
+                log("  agent review gave no verdict twice: the checks are the gate");
+            }
+        }
+        let (ok, issues) = verdict(&r);
+        if ok {
+            return Ok(Outcome::Done { rounds: round });
+        }
+        log(format!("  agent round {round}: reviewer asked for changes"));
+        feedback = format!("Checks pass, but the reviewer asked for changes:\n{issues}");
+    }
+    Ok(Outcome::Blocked { reason: cut(&feedback, 600), rounds: a.rounds })
 }
 
 /// Appends a known lesson to `.ai/autopilot/lessons.md` (main checkout) once its failure
@@ -1033,6 +1168,7 @@ fn ensure_model(cfg: &Config) -> Result<Option<std::process::Child>> {
 }
 
 pub fn run(paths: &WorkspacePaths, opts: &RunOptions) -> Result<()> {
+    load_dotenv(&paths.root.join(".ai/.env"));
     let cfg = load_config(paths)?;
     let adir = dir(paths);
     fs::create_dir_all(&adir)?;
@@ -1132,14 +1268,30 @@ fn run_locked(paths: &WorkspacePaths, cfg: &Config, opts: &RunOptions) -> Result
         cx.knowledge = cx.related_knowledge(&task);
 
         let baseline = st.baseline_warning_keys.clone().unwrap_or_default();
-        let mut model = cfg.coder.model.clone();
-        let mut outcome = process_task(&mut cx, &task, &baseline, &cfg.coder);
+        let agent_always = cfg.agent.as_ref().filter(|a| a.always);
+        let mut model = match agent_always {
+            Some(a) => format!("agent {}", a.model),
+            None => cfg.coder.model.clone(),
+        };
+        let mut outcome = match agent_always {
+            Some(a) => agent_task(&mut cx, &task, &baseline, a),
+            None => process_task(&mut cx, &task, &baseline, &cfg.coder),
+        };
         if let (Ok(Outcome::Blocked { reason, .. }), Some(strong)) = (&outcome, &cfg.escalate) {
             log(format!("  escalating {} to {} ({})", task.id, strong.model, reason.lines().next().unwrap_or("")));
             git(&cx.wt.root, &["reset", "--hard", "HEAD"])?;
             git(&cx.wt.root, &["clean", "-fd"])?;
             model = strong.model.clone();
             outcome = process_task(&mut cx, &task, &baseline, strong);
+        }
+        if let (Ok(Outcome::Blocked { reason, .. }), Some(a)) = (&outcome, &cfg.agent)
+            && !a.always
+        {
+            log(format!("  handing {} to the agent {} ({})", task.id, a.model, reason.lines().next().unwrap_or("")));
+            git(&cx.wt.root, &["reset", "--hard", "HEAD"])?;
+            git(&cx.wt.root, &["clean", "-fd"])?;
+            model = format!("agent {}", a.model);
+            outcome = agent_task(&mut cx, &task, &baseline, a);
         }
         // Count each failure signature once per task; repeated ones become lessons.
         for sig in &cx.signatures {
@@ -1292,6 +1444,18 @@ fn pull_request(wt: &Path, cfg: &Config, base: &str, tasks: &[Task], st: &State)
 }
 
 /// Starts `autopilot run` detached (logs to `.dng/autopilot/run.log`) and returns at once.
+/// Loads the repo's `.ai/.env` (gitignored) into this process, so the model key and the checks see it.
+/// Variables already set in the environment win.
+fn load_dotenv(path: &Path) {
+    let Ok(text) = fs::read_to_string(path) else { return };
+    for (k, v) in crate::llm::dotenv_pairs(&text) {
+        if std::env::var_os(&k).is_none() {
+            // SAFETY: called first thing in `run`, before the autopilot starts any thread.
+            unsafe { std::env::set_var(&k, &v) };
+        }
+    }
+}
+
 pub fn start(paths: &WorkspacePaths, passthrough: &[String]) -> Result<u32> {
     let adir = dir(paths);
     fs::create_dir_all(&adir)?;
