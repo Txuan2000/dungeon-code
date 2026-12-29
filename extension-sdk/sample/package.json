@@ -7,7 +7,7 @@
   "engines": {
     "dng-code": "^0.1.0"
   },
-  "dungeon": "src/main.dng",
+  "dungeon": "src/main.dg",
   "activationEvents": [
     "onStartupFinished"
   ],

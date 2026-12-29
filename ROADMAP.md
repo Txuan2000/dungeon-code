@@ -197,7 +197,7 @@ Quy ước cho người viết task: logic đặt trong module lib nhỏ có uni
   - [ ] Không gửi gì khi không có extension đang chạy.
 
 #### T13: SDK và extension mẫu xử lý `didChange`
-- **Phạm vi**: `extension-sdk/README.md`, `extension-sdk/sample/src/main.dng`, `crates/app/src/exthost_node.js`
+- **Phạm vi**: `extension-sdk/README.md`, `extension-sdk/sample/src/main.dg`, `crates/app/src/exthost_node.js`
 - **Việc cần làm**: README (bảng "Nhận") thêm dòng `didChange` (notification, sau khi ngừng gõ 400 ms). Extension
   mẫu xử lý `didChange` giống `didSave` (cập nhật số từ). Trong `exthost_node.js`, phát sự kiện
   `workspace.onDidChangeTextDocument` khi nhận `didChange` (theo cách `didSave` đang phát `onDidSaveTextDocument`).

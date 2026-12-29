@@ -8,19 +8,19 @@ Thư mục này gồm:
 
 | File | Dùng để |
 | --- | --- |
-| `dngcode.dng` | SDK: đọc thông điệp từ dng-code và gọi lại editor. Đã nhúng sẵn trong dng-code. |
+| `dngcode.dg` | SDK: đọc thông điệp từ dng-code và gọi lại editor. Đã nhúng sẵn trong dng-code. |
 | `sample/` | Extension mẫu: đếm từ trên status bar, lệnh báo thống kê, lệnh chèn chữ. Chép thư mục này để bắt đầu. |
 | `build.py` | Build binary dựng sẵn cho nhiều nền tảng, cài vào máy. |
 
 ## 1. Tạo extension
 
-Cần cài `dng` (xem README của dungeon-lang) và Python 3.
+Cần cài `dg` (xem README của dungeon-lang) và Python 3.
 
 ```
 my-ext/
 ├── package.json
 └── src/
-    └── main.dng
+    └── main.dg
 ```
 
 `package.json` theo định dạng VS Code, thêm trường `"dungeon"` trỏ tới file chính:
@@ -32,7 +32,7 @@ my-ext/
   "displayName": "My Extension",
   "version": "0.1.0",
   "engines": { "dng-code": "^0.1.0" },
-  "dungeon": "src/main.dng",
+  "dungeon": "src/main.dg",
   "activationEvents": ["onCommand:myExt.hello"],
   "contributes": {
     "commands": [{ "command": "myExt.hello", "title": "My Ext: Hello" }]
@@ -40,9 +40,9 @@ my-ext/
 }
 ```
 
-`src/main.dng` chỉ cần `import dngcode` (không phải chép SDK, dng-code và `build.py` tự thêm vào khi build):
+`src/main.dg` chỉ cần `import dngcode` (không phải chép SDK, dng-code và `build.py` tự thêm vào khi build):
 
-```dng
+```dg
 import dngcode
 
 fn main():
@@ -74,14 +74,14 @@ Trỏ dng-code tới thư mục extension (hoặc thư mục chứa nhiều exte
 $env:DNG_EXTENSIONS_PATH = "D:\code\my-ext"; dng-code
 ```
 
-dng-code tự build bằng `dng` ở lần kích hoạt đầu (vài chục giây lần đầu tiên, sau đó cache) và build lại
+dng-code tự build bằng `dg` ở lần kích hoạt đầu (vài chục giây lần đầu tiên, sau đó cache) và build lại
 khi mã nguồn đổi. Thông báo build, lỗi biên dịch và `dngcode.output(...)` hiện trong panel **Output**.
 Extension hiện trong view Extensions (Ctrl+Shift+X), nhóm **DNG-CODE · DUNGEON**.
 
 Thử nhanh không cần editor: chương trình đọc stdin, nên có thể gõ thông điệp bằng tay:
 
 ```
-dng run src/main.dng      # (chép dngcode.dng cạnh main.dng trước)
+dg run src/main.dg      # (chép dngcode.dg cạnh main.dg trước)
 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}
 ```
 
@@ -95,15 +95,15 @@ python build.py my-ext --targets host --install # chỉ máy này, rồi cài
 Script build `--release` cho `windows-x64`, `windows-arm64`, `linux-x64`, `linux-arm64`, `macos-x64`,
 `macos-arm64` vào `my-ext/bin/<target>/main[.exe]` và ghi đường dẫn vào `"dungeonBinaries"` của `package.json`.
 Mỗi binary khoảng 60–130 KB, chạy độc lập (Windows chỉ cần DLL có sẵn của hệ thống, Linux là static-pie):
-**người dùng không cần cài `dng` hay Zig**.
+**người dùng không cần cài `dg` hay Zig**.
 
 Cài đặt = chép cả thư mục extension (có `bin/`) vào `~/.dng-code/extensions/<publisher>.<name>/`
 (`--install` làm việc này). Extension ở đó tự bật; tắt trong view Extensions. Khởi động lại dng-code để nhận.
 
-dng-code chọn binary của nền tảng đang chạy. Nếu không có, hoặc máy có `dng` và mã nguồn mới hơn binary,
+dng-code chọn binary của nền tảng đang chạy. Nếu không có, hoặc máy có `dg` và mã nguồn mới hơn binary,
 nó build từ nguồn.
 
-## 4. API của SDK (`dngcode.dng`)
+## 4. API của SDK (`dngcode.dg`)
 
 **Nhận** — `dngcode.next() -> Option[Message]`; `msg.method` là một trong:
 
