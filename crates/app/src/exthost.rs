@@ -1,7 +1,7 @@
 //! Extension host processes (UI-free).
 //!
 //! One protocol for every extension kind: JSON-RPC 2.0, one message per line over stdio.
-//! - Dungeon extensions (dng-code's official language) are built once with `dng build` (cached by
+//! - Dungeon extensions (dng-code's official language) are built once with `dg build` (cached by
 //!   source hash) and each runs as its own small native process.
 //! - VS Code JavaScript extensions share ONE Node.js process (the machine's `node`) running
 //!   `exthost_node.js`, which provides a `vscode` API shim; its messages carry an `ext` field.
@@ -116,7 +116,7 @@ impl Drop for Process {
     }
 }
 
-/// First match of `program` on PATH (plus well-known install spots), e.g. `node`, `dng`.
+/// First match of `program` on PATH (plus well-known install spots), e.g. `node`, `dg`.
 pub fn find_program(program: &str) -> Option<PathBuf> {
     let exe = if cfg!(windows) { format!("{program}.exe") } else { program.to_string() };
     let mut dirs: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
@@ -124,12 +124,12 @@ pub fn find_program(program: &str) -> Option<PathBuf> {
         dirs.push(PathBuf::from(&home).join(".cargo").join("bin"));
     }
     if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-        dirs.push(PathBuf::from(local).join("dng").join("bin"));
+        dirs.push(PathBuf::from(local).join("dg").join("bin"));
     }
     dirs.into_iter().map(|d| d.join(&exe)).find(|p| p.is_file())
 }
 
-/// This machine's `dng` target name (`dng targets`), e.g. "windows-x64", "linux-arm64".
+/// This machine's `dg` target name (`dg targets`), e.g. "windows-x64", "linux-arm64".
 pub fn host_target() -> Option<&'static str> {
     let os = match std::env::consts::OS {
         "windows" => "windows",
@@ -152,11 +152,15 @@ pub fn host_target() -> Option<&'static str> {
     })
 }
 
+fn is_source(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e == "dg" || e == "dng")
+}
+
 fn newest_source(dir: &Path) -> Option<std::time::SystemTime> {
     let mut newest = None;
     for entry in std::fs::read_dir(dir).ok()?.flatten() {
         let p = entry.path();
-        let t = if p.is_dir() { newest_source(&p) } else if p.extension().is_some_and(|e| e == "dng") { p.metadata().and_then(|m| m.modified()).ok() } else { None };
+        let t = if p.is_dir() { newest_source(&p) } else if is_source(&p) { p.metadata().and_then(|m| m.modified()).ok() } else { None };
         newest = newest.max(t);
     }
     newest
@@ -176,9 +180,9 @@ pub fn prebuilt_binary(binaries: &[(String, PathBuf)], target: &str, entry: &Pat
 }
 
 /// The Dungeon extension SDK, embedded so extensions build from anywhere.
-pub const SDK_SOURCE: &str = include_str!("../../../extension-sdk/dngcode.dng");
+pub const SDK_SOURCE: &str = include_str!("../../../extension-sdk/dngcode.dg");
 
-/// Hash of every `.dng` file under `dir` (and the SDK), to key the build cache.
+/// Hash of every Dungeon file under `dir` (and the SDK), to key the build cache.
 fn source_hash(dir: &Path, sdk: &str) -> u64 {
     fn walk(dir: &Path, files: &mut Vec<PathBuf>) {
         let Ok(read) = std::fs::read_dir(dir) else { return };
@@ -186,7 +190,7 @@ fn source_hash(dir: &Path, sdk: &str) -> u64 {
             let p = entry.path();
             if p.is_dir() {
                 walk(&p, files);
-            } else if p.extension().is_some_and(|e| e == "dng") {
+            } else if is_source(&p) {
                 files.push(p);
             }
         }
@@ -203,10 +207,10 @@ fn source_hash(dir: &Path, sdk: &str) -> u64 {
     h.finish()
 }
 
-/// Build a Dungeon extension (entry `entry`, e.g. `<ext>/src/main.dng`) into `cache_dir`, reusing
-/// a cached build when sources are unchanged. The SDK (`dngcode.dng`) is written beside the entry
+/// Build a Dungeon extension (entry `entry`, e.g. `<ext>/src/main.dg`) into `cache_dir`, reusing
+/// a cached build when sources are unchanged. The SDK (`dngcode.dg`) is written beside the entry
 /// in a staging copy, so extensions just `import dngcode`.
-pub fn build_dungeon(dng: &Path, ext_id: &str, entry: &Path, sdk: &str, cache_dir: &Path) -> Result<PathBuf, String> {
+pub fn build_dungeon(dg: &Path, ext_id: &str, entry: &Path, sdk: &str, cache_dir: &Path) -> Result<PathBuf, String> {
     let src_dir = entry.parent().ok_or("bad entry path")?;
     let hash = source_hash(src_dir, sdk);
     let safe_id: String = ext_id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' }).collect();
@@ -217,16 +221,16 @@ pub fn build_dungeon(dng: &Path, ext_id: &str, entry: &Path, sdk: &str, cache_di
     let staging = cache_dir.join(format!("{safe_id}-src"));
     let _ = std::fs::remove_dir_all(&staging);
     copy_dir(src_dir, &staging).map_err(|e| format!("copy sources: {e}"))?;
-    std::fs::write(staging.join("dngcode.dng"), sdk).map_err(|e| format!("write SDK: {e}"))?;
+    std::fs::write(staging.join("dngcode.dg"), sdk).map_err(|e| format!("write SDK: {e}"))?;
     let entry_name = entry.file_name().ok_or("bad entry path")?;
-    let mut cmd = Command::new(dng);
+    let mut cmd = Command::new(dg);
     cmd.arg("build").arg(entry_name).arg("-o").arg(&exe).current_dir(&staging);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000);
     }
-    let out = cmd.output().map_err(|e| format!("cannot run {}: {e}", dng.display()))?;
+    let out = cmd.output().map_err(|e| format!("cannot run {}: {e}", dg.display()))?;
     if !out.status.success() || !exe.is_file() {
         let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
         return Err(text.lines().take(20).collect::<Vec<_>>().join("\n"));
@@ -281,7 +285,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("src")).unwrap();
         std::fs::create_dir_all(dir.join("bin")).unwrap();
-        let (entry, bin) = (dir.join("src/main.dng"), dir.join("bin/main.exe"));
+        let (entry, bin) = (dir.join("src/main.dg"), dir.join("bin/main.exe"));
         std::fs::write(&entry, "fn main():\n    print(1)\n").unwrap();
         let bins = vec![("windows-x64".to_string(), bin.clone())];
         // Missing binary -> None; wrong target -> None.
@@ -311,13 +315,39 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("dng-exthash-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("src")).unwrap();
-        std::fs::write(dir.join("src/main.dng"), "fn main():\n    print(1)\n").unwrap();
+        std::fs::write(dir.join("src/main.dg"), "fn main():\n    print(1)\n").unwrap();
         let a = source_hash(&dir.join("src"), "sdk v1");
         assert_eq!(a, source_hash(&dir.join("src"), "sdk v1"));
         assert_ne!(a, source_hash(&dir.join("src"), "sdk v2"));
-        std::fs::write(dir.join("src/main.dng"), "fn main():\n    print(3)\n").unwrap();
+        std::fs::write(dir.join("src/main.dg"), "fn main():\n    print(3)\n").unwrap();
         assert_ne!(a, source_hash(&dir.join("src"), "sdk v1"));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn dg_and_dng_sources_both_count() {
+        let dir = std::env::temp_dir().join(format!("dng-extkinds-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let empty = source_hash(&dir, "sdk");
+        for name in ["main.dg", "main.dng"] {
+            std::fs::write(dir.join(name), "fn main():\n    print(1)\n").unwrap();
+            assert_ne!(empty, source_hash(&dir, "sdk"));
+            assert!(newest_source(&dir).is_some());
+            std::fs::remove_file(dir.join(name)).unwrap();
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn sample_extension_builds_with_the_embedded_sdk() {
+        let Some(dg) = find_program("dg") else { return };
+        let cache = std::env::temp_dir().join(format!("dng-extbuild-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../extension-sdk/sample/src/main.dg");
+        let exe = build_dungeon(&dg, "sample", &entry, SDK_SOURCE, &cache).unwrap();
+        assert!(exe.is_file());
+        std::fs::remove_dir_all(&cache).unwrap();
     }
 
     #[test]

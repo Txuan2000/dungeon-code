@@ -180,9 +180,9 @@ impl Workspace {
         let editor = self.editor_snapshot(cx);
 
         if let Some(entry) = ext.dungeon.clone() {
-            let dng = exthost::find_program("dng");
+            let dg = exthost::find_program("dg");
             // Prebuilt binary for this platform: no compiler needed (end users).
-            let prebuilt = exthost::host_target().and_then(|t| exthost::prebuilt_binary(&ext.dungeon_binaries, t, &entry, dng.is_some()));
+            let prebuilt = exthost::host_target().and_then(|t| exthost::prebuilt_binary(&ext.dungeon_binaries, t, &entry, dg.is_some()));
             if let Some(exe) = prebuilt {
                 let mut cmd = Command::new(&exe);
                 cmd.current_dir(&self.root);
@@ -203,15 +203,15 @@ impl Workspace {
                 return;
             }
             // No prebuilt binary (or sources changed): build (cached) off the UI thread.
-            let Some(dng) = dng else {
+            let Some(dg) = dg else {
                 self.ext_rt.starting.remove(id);
-                self.output.error(format!("[{id}] cần trình biên dịch Dungeon `dng` (https://github.com/Txuan2000/dungeon-lang) trong PATH"));
+                self.output.error(format!("[{id}] cần trình biên dịch Dungeon `dg` (https://github.com/Txuan2000/dungeon-lang) trong PATH"));
                 cx.notify();
                 return;
             };
             let id_owned = id.to_string();
             self.output.info(format!("[{id}] đang build extension Dungeon từ mã nguồn..."));
-            let build = cx.background_spawn(async move { exthost::build_dungeon(&dng, &id_owned, &entry, exthost::SDK_SOURCE, &cache_dir()) });
+            let build = cx.background_spawn(async move { exthost::build_dungeon(&dg, &id_owned, &entry, exthost::SDK_SOURCE, &cache_dir()) });
             let id_owned = id.to_string();
             cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
                 let built = build.await;

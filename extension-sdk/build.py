@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Build a dng-code Dungeon extension into prebuilt binaries (and optionally install it).
 
-Compiles each extension with `dng build --release` for every target into
+Compiles each extension with `dg build --release` for every target into
 <ext>/bin/<target>/main[.exe] and records the paths in its package.json under "dungeonBinaries".
-dng-code runs those binaries directly, so users need neither `dng` nor Zig.
+dng-code runs those binaries directly, so users need neither `dg` nor Zig.
 
 Usage:
     python build.py path/to/my-ext                     # all desktop targets
@@ -19,7 +19,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-SDK = Path(__file__).resolve().parent / "dngcode.dng"
+SDK = Path(__file__).resolve().parent / "dngcode.dg"
 DESKTOP = ["windows-x64", "windows-arm64", "linux-x64", "linux-arm64", "macos-x64", "macos-arm64"]
 
 
@@ -29,7 +29,7 @@ def host_target() -> str:
     return f"{os_name}-{arch}"
 
 
-def build(dng: str, ext: Path, entry: str, target: str) -> Path:
+def build(dg: str, ext: Path, entry: str, target: str) -> Path:
     exe_name = "main.exe" if target.startswith("windows") else "main"
     out = ext / "bin" / target / exe_name
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -37,8 +37,8 @@ def build(dng: str, ext: Path, entry: str, target: str) -> Path:
     with tempfile.TemporaryDirectory(prefix=f"dngext-{ext.name}-") as tmp:
         staging = Path(tmp) / "src"
         shutil.copytree(src, staging, ignore=shutil.ignore_patterns("build"))
-        shutil.copy(SDK, staging / "dngcode.dng")  # extensions just `import dngcode`
-        cmd = [dng, "build", Path(entry).name, "--release", "--target", target, "-o", str(out)]
+        shutil.copy(SDK, staging / "dngcode.dg")  # extensions just `import dngcode`
+        cmd = [dg, "build", Path(entry).name, "--release", "--target", target, "-o", str(out)]
         res = subprocess.run(cmd, cwd=staging, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if res.returncode != 0 or not out.exists():
             raise RuntimeError(f"{ext.name} [{target}] build failed:\n{res.stdout}{res.stderr}")
@@ -52,9 +52,9 @@ def main() -> int:
     ap.add_argument("--install", action="store_true", help="copy to ~/.dng-code/extensions/<publisher>.<name>")
     args = ap.parse_args()
 
-    dng = shutil.which("dng")
-    if not dng:
-        print("Không tìm thấy `dng` trong PATH (https://github.com/Txuan2000/dungeon-lang)", file=sys.stderr)
+    dg = shutil.which("dg")
+    if not dg:
+        print("Không tìm thấy `dg` trong PATH (https://github.com/Txuan2000/dungeon-lang)", file=sys.stderr)
         return 1
     targets = [host_target()] if args.targets == "host" else [t.strip() for t in args.targets.split(",") if t.strip()]
 
@@ -71,7 +71,7 @@ def main() -> int:
         binaries = dict(pkg.get("dungeonBinaries", {}))
         for target in targets:
             try:
-                out = build(dng, ext, entry, target)
+                out = build(dg, ext, entry, target)
                 binaries[target] = out.relative_to(ext).as_posix()
                 print(f"✓ {ext.name:14} {target:14} {out.stat().st_size // 1024} KB")
             except RuntimeError as e:

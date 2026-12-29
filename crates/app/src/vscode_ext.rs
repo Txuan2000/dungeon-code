@@ -47,9 +47,9 @@ pub struct Extension {
     pub source: Source,
     /// JavaScript entry (`main`), run by the shared Node.js host.
     pub main: Option<PathBuf>,
-    /// Dungeon entry (`dungeon`, e.g. `src/main.dng`), built to a native process.
+    /// Dungeon entry (`dungeon`, e.g. `src/main.dg`), built to a native process.
     pub dungeon: Option<PathBuf>,
-    /// Prebuilt Dungeon binaries per `dng` target (e.g. "windows-x64" -> <ext>/bin/windows-x64/main.exe).
+    /// Prebuilt Dungeon binaries per `dg` target (e.g. "windows-x64" -> <ext>/bin/windows-x64/main.exe).
     pub dungeon_binaries: Vec<(String, PathBuf)>,
     pub activation_events: Vec<String>,
     /// `contributes.commands`: (command id, title).
